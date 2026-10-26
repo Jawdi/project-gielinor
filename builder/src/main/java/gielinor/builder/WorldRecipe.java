@@ -178,16 +178,42 @@ final class WorldRecipe {
         Path building = Files.createTempDirectory(out.getParent(), out.getFileName() + ".building-");
         try {
         WorldArt.holesFromGame(zomboid);
-        progress.step("Drawing the world's art from your game cache");
-        String drawn;
-        try (var writer = new WorldArtWriter(recipes.recipes().size(), recipes.depthSprites(), building.resolve("frames.tmp"))) {
-            WorldArtBuilder.draw(recipes.recipes(), cache, threads, writer, progress::drawn);
-            drawn = writer.contentDigest();
-            if (!drawn.equals(digest))
-                throw new IOException("The art drawn from this game cache differs from the validated world (digest " + drawn + ", expected " + digest + ")");
-            progress.step("Writing the world's textures");
-            writer.write(building.resolve("common/media"), threads, zomboid.resolve("projectzomboid.jar"));
+        var plan = reusable(out, receipt, gameSha, recipes);
+        String drawn = null;
+        WorldArtWriter writer = null;
+        for (int attempt = 0; drawn == null; attempt++) {
+            boolean reusing = plan != null && attempt == 0;
+            writer = new WorldArtWriter(recipes.recipes().size(), recipes.depthSprites(), building.resolve("frames-" + attempt + ".tmp"));
+            String result;
+            try {
+                if (reusing) {
+                    progress.step("Reusing " + plan.reused() + " of " + recipes.recipes().size() + " sprites from the previous build");
+                    WorldArtReuse.feed(out.resolve("common/media"), readRecipes(out.resolve(RECIPES)).recipes().size(), plan, recipes.depthSprites(), writer, threads);
+                }
+                progress.step("Drawing the world's art from your game cache");
+                WorldArtBuilder.draw(recipes.recipes(), cache, threads, writer, progress::drawn, reusing ? plan.toDraw() : null);
+                result = writer.contentDigest();
+            } catch (Exception failure) {
+                writer.close();
+                if (!reusing) throw failure;
+                progress.step("The previous build couldn't be reused (" + failure.getMessage() + "); drawing everything");
+                continue;
+            }
+            if (result.equals(digest)) {
+                drawn = result;
+            } else {
+                writer.close();
+                if (!reusing)
+                    throw new IOException("The art drawn from this game cache differs from the validated world (digest " + result + ", expected " + digest + ")");
+                progress.step("The previous build's art didn't match this version; drawing everything");
+            }
         }
+        try (var finished = writer) {
+            progress.step("Writing the world's textures");
+            finished.write(building.resolve("common/media"), threads, zomboid.resolve("projectzomboid.jar"));
+        }
+        // Kept so the next version's build can reuse what this one drew.
+        Files.copy(input(pack, RECIPES), building.resolve(RECIPES));
         progress.step("Laying out the map");
         Path layout = pack.resolve("layout");
         try (var paths = Files.walk(layout)) {
@@ -203,6 +229,7 @@ final class WorldRecipe {
         built.addProperty("contentDigest", drawn);
         built.addProperty("gameJarSHA256", gameSha);
         built.addProperty("builderSHA256", builderSha);
+        built.addProperty("drawingVersion", WorldArtBuilder.DRAWING);
         var payload = new com.google.gson.JsonObject();
         try (var paths = Files.walk(building)) {
             for (Path path : paths.filter(Files::isRegularFile).sorted().toList())
@@ -221,6 +248,24 @@ final class WorldRecipe {
         if (hadPrevious) deleteTree(previous);
         return out;
         } finally { deleteTree(building); }
+    }
+
+    /**
+     * What this build can take from the previous build in `out`: nothing
+     * unless that build drew with the same drawing code and game (whose
+     * aperture masks some recipes use) and kept its recipes.
+     */
+    private static WorldArtReuse.Plan reusable(Path out, Path receipt, String gameSha, Recipes recipes) {
+        try {
+            if (!Files.isRegularFile(receipt) || !Files.isRegularFile(out.resolve(RECIPES))) return null;
+            var built = com.google.gson.JsonParser.parseString(Files.readString(receipt)).getAsJsonObject();
+            if (!built.has("drawingVersion") || built.get("drawingVersion").getAsInt() != WorldArtBuilder.DRAWING
+                    || !built.has("gameJarSHA256") || !built.get("gameJarSHA256").getAsString().equals(gameSha)) return null;
+            var plan = WorldArtReuse.plan(readRecipes(out.resolve(RECIPES)), recipes);
+            return plan.reused() == 0 ? null : plan;
+        } catch (Exception unreadable) {
+            return null;
+        }
     }
 
     static com.google.gson.JsonObject validatePackage(Path pack) throws Exception {

@@ -22,6 +22,15 @@ final class WorldArtBuilder {
     private WorldArtBuilder() {
     }
 
+    /**
+     * The drawing code's version. A later build only reuses an earlier one's
+     * frames (see {@link WorldArtReuse}) when this matches, so change it
+     * whenever a recipe would draw different pixels: the renderers,
+     * PieceCanvas, ModelExporter, Mesh, ArtRecipes, TerrainArt or WorldArt.
+     * The content digest check backs it up.
+     */
+    static final int DRAWING = 1;
+
     interface Sink {
         void accept(int sprite, ArtRecipes.Drawn drawn) throws Exception;
     }
@@ -55,9 +64,17 @@ final class WorldArtBuilder {
 
     /** Draws all sprites with the given number of threads, handing each to the sink. */
     static void draw(List<String> recipes, File cache, int threads, Sink sink, Progress progress) throws Exception {
+        draw(recipes, cache, threads, sink, progress, null);
+    }
+
+    /** Draws the sprites in `only` (every sprite when null), handing each to the sink. */
+    static void draw(List<String> recipes, File cache, int threads, Sink sink, Progress progress, BitSet only) throws Exception {
         String[] resolved = resolve(recipes);
+        int total = only == null ? resolved.length : only.cardinality();
+        if (total == 0) return;
         var groups = new LinkedHashMap<String, List<Integer>>();
         for (int i = 0; i < resolved.length; i++) {
+            if (only != null && !only.get(i)) continue;
             String object = ArtRecipes.object(resolved[i]);
             groups.computeIfAbsent(object == null ? resolved[i] : object, k -> new ArrayList<>()).add(i);
         }
@@ -90,7 +107,7 @@ final class WorldArtBuilder {
                         if (drawn == null) throw new IllegalStateException("This builder can't draw recipe " + key);
                         for (int sprite : sprites) sink.accept(sprite, drawn);
                     }
-                    if (progress != null) progress.drawn(done.addAndGet(sprites.size()), resolved.length);
+                    if (progress != null) progress.drawn(done.addAndGet(sprites.size()), total);
                     return null;
                 }));
             }

@@ -48,6 +48,8 @@ final class WorldArtWriter implements WorldArtBuilder.Sink, AutoCloseable {
     private final java.nio.channels.FileChannel frames;
     private long framesEnd;
     private final int[] rank;
+    /** Sprites with a depth frame whose depth has been received (drawn or reused). */
+    private final BitSet depthReceived;
 
     /** For a world of this many sprites, of which depthSprites have a depth frame; frames wait in the scratch file. */
     WorldArtWriter(int sprites, BitSet depthSprites, Path scratch) throws IOException {
@@ -63,6 +65,7 @@ final class WorldArtWriter implements WorldArtBuilder.Sink, AutoCloseable {
         depthOf = new int[sprites];
         Arrays.fill(depthOf, -1);
         rank = new int[sprites];
+        depthReceived = new BitSet(sprites);
         int at = 0;
         for (int sheet : sheetOrder(sprites)) for (int t = 0; t < PER_SHEET && sheet * PER_SHEET + t < sprites; t++) rank[sheet * PER_SHEET + t] = at++;
     }
@@ -88,20 +91,40 @@ final class WorldArtWriter implements WorldArtBuilder.Sink, AutoCloseable {
     @Override
     public void accept(int sprite, ArtRecipes.Drawn drawn) throws Exception {
         int[] crop = bounds(drawn.image());
-        int[] colour = asPacked(drawn.image(), crop);
-        var colourKey = key(colour, crop[2], crop[3], false);
+        acceptColour(sprite, crop, asPacked(drawn.image(), crop));
+        if (depthSprites.get(sprite)) acceptDepth(sprite, drawn.depth() == null ? null : asPacked(drawn.depth(), new int[]{0, 0, 128, 256}));
+    }
+
+    /**
+     * A sprite's colour as it lands on an atlas (see {@link #asPacked}): the
+     * shown rectangle of its frame and that rectangle's pixels. Drawings and
+     * frames read back from an earlier build both arrive here.
+     */
+    void acceptColour(int sprite, int[] crop, int[] colour) throws Exception {
         // Compressed before locking, so drawing threads only queue for the bookkeeping.
-        byte[] colourBytes = deflate(colour), depthBytes = null;
-        ByteBuffer depthKey = null;
-        if (depthSprites.get(sprite) && drawn.depth() != null) {
-            int[] depth = asPacked(drawn.depth(), new int[]{0, 0, 128, 256});
-            boolean shows = false;
-            for (int p : depth) if (p >>> 24 != 0) { shows = true; break; }
-            if (shows) {
-                depthKey = key(depth, 128, 256, true);
-                depthBytes = deflate(depth);
-            }
-        }
+        acceptColour(sprite, crop, prepareColour(crop, colour));
+    }
+
+    /** A frame's pixels keyed and compressed, ready to give to any number of sprites showing the same pixels. */
+    record Prepared(ByteBuffer key, byte[] bytes) {
+    }
+
+    /** A colour rectangle (as {@link #acceptColour(int, int[], int[])} takes it), prepared. */
+    static Prepared prepareColour(int[] crop, int[] colour) throws Exception {
+        return new Prepared(key(colour, crop[2], crop[3], false), deflate(colour));
+    }
+
+    /** A depth frame (as {@link #acceptDepth(int, int[])} takes it), prepared; null where nothing shows. */
+    static Prepared prepareDepth(int[] depth) throws Exception {
+        boolean shows = false;
+        if (depth != null) for (int p : depth) if (p >>> 24 != 0) { shows = true; break; }
+        return shows ? new Prepared(key(depth, 128, 256, true), deflate(depth)) : null;
+    }
+
+    /** A sprite's colour, already prepared. */
+    void acceptColour(int sprite, int[] crop, Prepared prepared) throws Exception {
+        var colourKey = prepared.key().duplicate();
+        byte[] colourBytes = prepared.bytes();
         synchronized (this) {
             if (sprite < 0 || sprite >= sprites || crops[sprite] != null) throw new IllegalStateException("Duplicate or invalid drawn sprite " + sprite);
             crops[sprite] = crop;
@@ -113,20 +136,38 @@ final class WorldArtWriter implements WorldArtBuilder.Sink, AutoCloseable {
                 colourPixels.add(store(colourBytes));
             }
             colourOf[sprite] = id;
-            if (depthKey != null) {
-                Integer d = depthIds.get(depthKey);
-                if (d == null) {
-                    d = depthPixels.size();
-                    depthIds.put(depthKey, d);
-                    depthKeys.add(depthKey);
-                    depthSource.add(new int[]{sprite});
-                    depthPixels.add(store(depthBytes));
-                } else if (rank[sprite] < rank[depthSource.get(d)[0]]) {
-                    depthSource.get(d)[0] = sprite;
-                    depthPixels.set(d, store(depthBytes));
-                }
-                depthOf[sprite] = d;
+        }
+    }
+
+    /**
+     * A depth sprite's 128 by 256 depth frame as packed, or null if it has
+     * none; a frame where nothing shows counts as none.
+     */
+    void acceptDepth(int sprite, int[] depth) throws Exception {
+        acceptDepth(sprite, prepareDepth(depth));
+    }
+
+    /** A depth sprite's frame, already prepared (null for none). */
+    void acceptDepth(int sprite, Prepared prepared) throws Exception {
+        if (!depthSprites.get(sprite)) throw new IllegalStateException("Sprite " + sprite + " has no depth frame");
+        ByteBuffer depthKey = prepared == null ? null : prepared.key().duplicate();
+        byte[] depthBytes = prepared == null ? null : prepared.bytes();
+        synchronized (this) {
+            if (depthReceived.get(sprite)) throw new IllegalStateException("Duplicate depth for sprite " + sprite);
+            depthReceived.set(sprite);
+            if (depthKey == null) return;
+            Integer d = depthIds.get(depthKey);
+            if (d == null) {
+                d = depthPixels.size();
+                depthIds.put(depthKey, d);
+                depthKeys.add(depthKey);
+                depthSource.add(new int[]{sprite});
+                depthPixels.add(store(depthBytes));
+            } else if (rank[sprite] < rank[depthSource.get(d)[0]]) {
+                depthSource.get(d)[0] = sprite;
+                depthPixels.set(d, store(depthBytes));
             }
+            depthOf[sprite] = d;
         }
     }
 
@@ -275,6 +316,7 @@ final class WorldArtWriter implements WorldArtBuilder.Sink, AutoCloseable {
      */
     void write(Path media, int threads, Path gameJar) throws Exception {
         for (int i = 0; i < sprites; i++) if (crops[i] == null) throw new IllegalStateException("Sprite " + i + " was never drawn");
+        if (!depthReceived.equals(depthSprites)) throw new IllegalStateException("Some depth sprites never received their depth");
         ImageIO.setUseCache(false);
         // A full depth atlas alone uses 64 MiB before PNG encoder buffers.
         threads = Math.min(4, threads);

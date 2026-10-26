@@ -303,13 +303,25 @@ final class ItemModels {
         cloth.writeSkinnedX(meshDir.resolve(name + ".X"), name, "x.png", layout::uv, skeleton, moves);
         java.util.List<String> textures = new java.util.ArrayList<>();
         for (int i = 0; i < choices.length; i++) {
-            int[] shades = choices[i];
-            layout.paint(textureDir.resolve(name + "_" + i + ".png"), f -> {
-                int rgb = cloth.colours.get(f) & 0xffffff;
-                int shade = rgb - SharedPalette.shade(0);
-                return shade >= 0 && shade < shades.length ? shades[shade] : rgb;
-            });
             textures.add("garments\\" + name + "_" + i);
+        }
+        // One texture per colour choice. Each paints the finished layout into a
+        // file of its own and changes nothing shared, so they run at once.
+        try {
+            java.util.stream.IntStream.range(0, choices.length).parallel().forEach(i -> {
+                int[] shades = choices[i];
+                try {
+                    layout.paint(textureDir.resolve(name + "_" + i + ".png"), f -> {
+                        int rgb = cloth.colours.get(f) & 0xffffff;
+                        int shade = rgb - SharedPalette.shade(0);
+                        return shade >= 0 && shade < shades.length ? shades[shade] : rgb;
+                    });
+                } catch (IOException e) {
+                    throw new java.io.UncheckedIOException(e);
+                }
+            });
+        } catch (java.io.UncheckedIOException e) {
+            throw e.getCause();
         }
         writeClothingDefinition(name, java.util.List.of(), null, false, textures, media);
         // The skin under the cloth, which shows where the cloth tears (as

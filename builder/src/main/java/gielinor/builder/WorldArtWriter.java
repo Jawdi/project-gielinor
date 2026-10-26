@@ -386,7 +386,7 @@ final class WorldArtWriter implements WorldArtBuilder.Sink, AutoCloseable {
                     int[] pixels = inflate(load(depthPixels.get(d)), 128 * 256);
                     for (int row = 0; row < 256; row++) System.arraycopy(pixels, row * 128, target, ((t / 8) * 256 + row) * 1024 + (t % 8) * 128, 128);
                 }
-                ImageIO.write(atlas, "png", folder.resolve("DEPTH_" + sheet(sheet) + ".png").toFile());
+                Files.write(folder.resolve("DEPTH_" + sheet(sheet) + ".png"), DepthPng.encode(atlas));
                 return null;
             }));
         }

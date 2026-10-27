@@ -37,6 +37,33 @@ public final class WorldRecipeTest {
         assertEquals(1, WorldRecipe.validatePackage(root).get("sprites").getAsInt());
         assertEquals(List.of("carrier"), WorldRecipe.readRecipes(root.resolve("recipes.bin")).recipes());
     }
+    @Test public void provenanceOnlyChangesExportTheSamePlayerPackage() throws Exception {
+        Path stage = temporary.newFolder("stage").toPath();
+        Files.createDirectories(stage.resolve("common/media"));
+        Files.writeString(stage.resolve("common/media/marker.txt"), "same layout");
+        WorldRecipe.writeRecipes(stage.resolve("world-recipe.bin"), List.of("carrier"), new BitSet());
+        var payload = new JsonObject();payload.addProperty("common/media/marker.txt", WorldRecipe.sha(stage.resolve("common/media/marker.txt")));
+        var receipt = new JsonObject();receipt.add("payloadSHA256", payload);
+        Files.writeString(stage.resolve("validation-receipt.json"), receipt.toString());
+        var status = new JsonObject();status.addProperty("completeCells", 165);status.addProperty("emittedRegions", 660);
+        status.addProperty("haloDifferences", 0);status.addProperty("inputFingerprint", "first producer");
+        status.addProperty("registrySHA256", "first registry");status.addProperty("derivedSpriteVariantsAdded", 108);
+        Files.writeString(stage.resolve("world-status.json"), status.toString());
+        Path first = temporary.getRoot().toPath().resolve("first");
+        WorldRecipe.export(stage, first, "a".repeat(64));
+        status.addProperty("inputFingerprint", "second producer");status.addProperty("registrySHA256", "second registry");
+        status.addProperty("derivedSpriteVariantsAdded", 0);status.addProperty("validatedUtc", "later");
+        Files.writeString(stage.resolve("world-status.json"), status.toString());
+        Path second = temporary.getRoot().toPath().resolve("second");
+        WorldRecipe.export(stage, second, "a".repeat(64));
+        assertEquals(Files.readString(first.resolve("package.json")), Files.readString(second.resolve("package.json")));
+        assertEquals(Files.readString(first.resolve("layout/world-status.json")), Files.readString(second.resolve("layout/world-status.json")));
+        assertFalse(Files.readString(second.resolve("layout/world-status.json")).contains("inputFingerprint"));
+        status.addProperty("completeCells", 164);Files.writeString(stage.resolve("world-status.json"), status.toString());
+        Path changed = temporary.getRoot().toPath().resolve("changed");WorldRecipe.export(stage, changed, "a".repeat(64));
+        assertNotEquals(Files.readString(first.resolve("package.json")), Files.readString(changed.resolve("package.json")));
+        WorldRecipe.validatePackage(second);
+    }
     @Test public void rejectsChangedLayout() throws Exception {
         Path root = pack();
         Files.writeString(root.resolve("layout/common/media/marker.txt"), "changed");

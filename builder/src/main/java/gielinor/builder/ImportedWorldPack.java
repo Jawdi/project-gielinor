@@ -89,7 +89,7 @@ public final class ImportedWorldPack {
         Files.writeString(flag, "GielinorImportedWorld = true\n");
         var receipt = new JsonObject();
         receipt.addProperty("schema", 1);
-        receipt.addProperty("inputFingerprint", status.get("inputFingerprint").getAsString());
+        if (status.has("inputFingerprint")) receipt.addProperty("inputFingerprint", status.get("inputFingerprint").getAsString());
         receipt.addProperty("completeCells", status.get("completeCells").getAsInt());
         receipt.addProperty("emittedRegions", status.get("emittedRegions").getAsInt());
         receipt.addProperty("packageSHA256", built.get("packageSHA256").getAsString());

@@ -11,6 +11,9 @@ import java.util.List;
 /** Identifies the builder, world layout and game version used for a content pack. */
 final class ContentFingerprint {
     private ContentFingerprint() { }
+    static boolean matchesStamp(Path stamp, String expected) throws IOException {
+        return Files.readString(stamp, StandardCharsets.UTF_8).trim().equals(expected);
+    }
     static String calculate(Path builder, Path recipeManifest, Path gameJar) throws IOException {
         try {
             var result = MessageDigest.getInstance("SHA-256");

@@ -110,7 +110,14 @@ final class WorldRecipe {
             Files.copy(source, target);
             files.put("layout/" + path, entry.getValue().getAsString());
         }
-        Files.copy(stage.resolve("world-status.json"), out.resolve("layout/world-status.json"));
+        // Producer history belongs to the source proof, not the player's build
+        // identity. Equal layouts and artwork must export equal packages.
+        var sourceStatus = com.google.gson.JsonParser.parseString(Files.readString(stage.resolve("world-status.json"))).getAsJsonObject();
+        var playerStatus = new com.google.gson.JsonObject();
+        for (String name : List.of("completeCells", "emittedRegions", "haloDifferences", "sprites",
+                "sourceOriginX", "sourceNorthY", "exportScopeSHA256"))
+            if (sourceStatus.has(name)) playerStatus.add(name, sourceStatus.get(name));
+        Files.writeString(out.resolve("layout/world-status.json"), playerStatus + "\n", StandardCharsets.UTF_8);
         files.put("layout/world-status.json", sha(out.resolve("layout/world-status.json")));
         Files.copy(stage.resolve("world-recipe.bin"), out.resolve(RECIPES));
         files.put(RECIPES, sha(out.resolve(RECIPES)));
@@ -230,6 +237,7 @@ final class WorldRecipe {
         built.addProperty("gameJarSHA256", gameSha);
         built.addProperty("builderSHA256", builderSha);
         built.addProperty("drawingVersion", WorldArtBuilder.DRAWING);
+        built.addProperty("drawingIdentity", WorldArtBuilder.drawingIdentity());
         var payload = new com.google.gson.JsonObject();
         try (var paths = Files.walk(building)) {
             for (Path path : paths.filter(Files::isRegularFile).sorted().toList())
@@ -259,7 +267,7 @@ final class WorldRecipe {
         try {
             if (!Files.isRegularFile(receipt) || !Files.isRegularFile(out.resolve(RECIPES))) return null;
             var built = com.google.gson.JsonParser.parseString(Files.readString(receipt)).getAsJsonObject();
-            if (!built.has("drawingVersion") || built.get("drawingVersion").getAsInt() != WorldArtBuilder.DRAWING
+            if (!built.has("drawingIdentity") || !built.get("drawingIdentity").getAsString().equals(WorldArtBuilder.drawingIdentity())
                     || !built.has("gameJarSHA256") || !built.get("gameJarSHA256").getAsString().equals(gameSha)) return null;
             var plan = WorldArtReuse.plan(readRecipes(out.resolve(RECIPES)), recipes);
             return plan.reused() == 0 ? null : plan;

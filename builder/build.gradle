@@ -41,13 +41,13 @@ sourceSets {
     // builder from the main menu (or on a server's first start).
     mod
     modTest {
-        compileClasspath += sourceSets.mod.output
-        runtimeClasspath += sourceSets.mod.output
+        compileClasspath += sourceSets.mod.output + sourceSets.main.output
+        runtimeClasspath += sourceSets.mod.output + sourceSets.main.output
     }
 }
 
 configurations {
-    modTestImplementation.extendsFrom testImplementation
+    modTestImplementation.extendsFrom testImplementation, implementation
     modTestRuntimeOnly.extendsFrom testRuntimeOnly
 }
 

@@ -91,8 +91,7 @@ public final class ContentBuild {
             return "missing";
         }
         try {
-            String stamp = Files.readString(pack.resolve(STAMP), StandardCharsets.UTF_8).trim();
-            return stamp.equals(builderHash()) ? "ready" : "outdated";
+            return ContentFingerprint.matchesStamp(pack.resolve(STAMP), builderHash()) ? "ready" : "outdated";
         } catch (IOException e) {
             return "outdated";
         }
@@ -235,7 +234,7 @@ public final class ContentBuild {
 
     private static boolean stampedByThisBuilder(Path pack) {
         try {
-            return Files.readString(pack.resolve(STAMP), StandardCharsets.UTF_8).trim().equals(builderHash());
+            return ContentFingerprint.matchesStamp(pack.resolve(STAMP), builderHash());
         } catch (IOException e) {
             return false;
         }

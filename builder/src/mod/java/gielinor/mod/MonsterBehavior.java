@@ -33,7 +33,7 @@ final class MonsterBehavior extends BaseAnimalBehavior {
     private final int homeZ;
     private IsoPlayer target;
     private boolean returning, struck, lost;
-    private float think, rest, repath, wander, homeward, still;
+    private float think, rest, repath, wander, homeward, still, rooted;
     private float goneX, goneY;
 
     MonsterBehavior(Monster monster) {
@@ -49,6 +49,13 @@ final class MonsterBehavior extends BaseAnimalBehavior {
     /** Whether it can't get home. It's put back there when nobody's looking. */
     boolean lost() {
         return lost;
+    }
+
+    void root(float seconds) {
+        rooted = Math.max(rooted, seconds);
+        if (monster.isAnimalMoving()) {
+            monster.stopAllMovementNow();
+        }
     }
 
     void keepStill(float seconds) {
@@ -85,6 +92,7 @@ final class MonsterBehavior extends BaseAnimalBehavior {
         rest = Math.max(0, rest - seconds);
         repath = Math.max(0, repath - seconds);
         still = Math.max(0, still - seconds);
+        rooted = Math.max(0, rooted - seconds);
         think -= seconds;
         if (think > 0) {
             return;
@@ -187,6 +195,8 @@ final class MonsterBehavior extends BaseAnimalBehavior {
                 rest = monster.kind.ticks() * TICK;
                 monster.atkTarget = target;
             }
+        } else if (rooted > 0) {
+            monster.faceThisObject(target);
         } else if (!monster.isAnimalMoving() || repath <= 0 && Math.hypot(target.getX() - goneX, target.getY() - goneY) > 1) {
             repath = REPATH;
             goneX = target.getX();
@@ -218,7 +228,7 @@ final class MonsterBehavior extends BaseAnimalBehavior {
     }
 
     private void go(float x, float y, boolean run) {
-        if (monster.isAnimalMoving()) {
+        if (rooted > 0 || monster.isAnimalMoving()) {
             return;
         }
         monster.setVariable("animalRunning", run);

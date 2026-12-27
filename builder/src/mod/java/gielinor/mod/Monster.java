@@ -55,6 +55,11 @@ public final class Monster extends IsoAnimal {
         mind().keepStill((float) seconds);
     }
 
+    /** Holds it to the spot for some seconds. It can still strike at whoever comes near. */
+    void root(double seconds) {
+        mind().root((float) seconds);
+    }
+
     MonsterBehavior mind() {
         BaseAnimalBehavior behavior = getBehavior();
         return (MonsterBehavior) behavior;

@@ -14,6 +14,15 @@ local function near(character,stair)
     local dy=math.max(stair.y-y,0,y-(stair.y+stair.depth))
     return math.floor(character:getZ())==stair.z and dx*dx+dy*dy<=4
 end
+-- Where a stair leads. One with steps to walk down right under it leads nowhere else that way.
+local function linksOf(stair,links)
+    if not links or not links.down then return links end
+    for x=stair.x,stair.x+stair.width-1 do for y=stair.y,stair.y+stair.depth-1 do
+        local below=getCell():getGridSquare(x,y,stair.z-1)
+        if below and below:hasSlopedSurface() then return links.up and {up=links.up} or nil end
+    end end
+    return links
+end
 local function stairOf(object)
     local square=object and object:getSquare()
     local sprite=object and object:getSprite()
@@ -22,7 +31,7 @@ local function stairOf(object)
     local dx,dy,dz=tonumber(props:get("OriginalStairDX")),tonumber(props:get("OriginalStairDY")),tonumber(props:get("OriginalStairDZ"))
     if not dx or not dy or not dz then return nil end
     local stair={square=square,x=square:getX()-dx,y=square:getY()-dy,z=square:getZ()-dz,width=tonumber(props:get("OriginalStairWidth")) or 2,depth=tonumber(props:get("OriginalStairDepth")) or 2}
-    stair.links=OriginalGeometryStairLinks[stair.x..","..stair.y..","..stair.z..","..props:get("OriginalStairSource")]
+    stair.links=linksOf(stair,OriginalGeometryStairLinks[stair.x..","..stair.y..","..stair.z..","..props:get("OriginalStairSource")])
     return stair
 end
 function OriginalGeometryUseStairs:isValid() return near(self.character,self.stair) and supported(self.target) end

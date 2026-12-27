@@ -2,11 +2,10 @@ if not GielinorImportedWorld then return end
 
 -- Preserve source default-open entrances without forcing them open on subsequent loads.
 require "OriginalGeometry_DoorLocations"
+require "OriginalGeometry_Places"
 local initializedKey = "OriginalGeometryDoorInitialized"
 local function initialize(square)
     if not square then return end
-    local key = square:getX() .. "," .. square:getY() .. "," .. square:getZ()
-    if not OriginalGeometryDoorLocations[key] then return end
     local objects = square:getObjects()
     for i = 0, objects:size() - 1 do
         local object = objects:get(i)
@@ -20,7 +19,7 @@ local function initialize(square)
         end
     end
 end
-Events.LoadGridsquare.Add(initialize)
+OriginalGeometryPlaces.onLoad(OriginalGeometryDoorLocations, initialize)
 Events.OnGameStart.Add(function()
     local cell = getCell()
     if not cell then return end

@@ -25,6 +25,14 @@ public final class WorldArtWriterTest {
         }
         assertFalse(Files.exists(scratch));
     }
+    @Test public void packedPixelsAreWhatDrawingThemGives() {
+        var random = new java.util.Random(3);
+        var image = new BufferedImage(128, 256, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < 256; y++) for (int x = 0; x < 128; x++) image.setRGB(x, y, random.nextInt());
+        for (int[] crop : new int[][]{{0, 0, 128, 256}, {5, 9, 100, 200}, {127, 255, 1, 1}})
+            assertArrayEquals(WorldArtWriter.drawnOnAtlas(image, crop), WorldArtWriter.asPacked(image, crop));
+    }
+
     @Test public void refusesToTruncateAnExistingScratchFile() throws Exception {
         Path scratch = temporary.newFile().toPath();
         Files.writeString(scratch, "keep");

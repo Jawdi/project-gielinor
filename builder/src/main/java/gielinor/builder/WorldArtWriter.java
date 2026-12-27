@@ -192,6 +192,30 @@ final class WorldArtWriter implements WorldArtBuilder.Sink, AutoCloseable {
      * ARGB page, so the same is done here to get the same pixels.
      */
     static int[] asPacked(BufferedImage image, int[] crop) {
+        int w = crop[2], h = crop[3], width = image.getWidth();
+        int[] from = ArgbPixels.read(image), out = new int[w * h];
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                int p = from[crop[0] + x + (crop[1] + y) * width], a = p >>> 24, row = a << 8;
+                out[x + y * w] = a == 0 ? 0 : a == 255 ? p
+                    : a << 24 | (PACKED[row | p >> 16 & 255] & 255) << 16 | (PACKED[row | p >> 8 & 255] & 255) << 8 | PACKED[row | p & 255] & 255;
+            }
+        }
+        return out;
+    }
+
+    /** What a colour value becomes on an atlas, by alpha then value, from drawing one of each. */
+    private static final byte[] PACKED = new byte[1 << 16];
+
+    static {
+        var every = new BufferedImage(256, 256, BufferedImage.TYPE_INT_ARGB);
+        for (int a = 0; a < 256; a++) for (int v = 0; v < 256; v++) every.setRGB(v, a, a << 24 | v * 0x010101);
+        int[] placed = drawnOnAtlas(every, new int[]{0, 0, 256, 256});
+        for (int i = 0; i < placed.length; i++) PACKED[i] = (byte) placed[i];
+    }
+
+    /** The same by drawing it, as the stage did. */
+    static int[] drawnOnAtlas(BufferedImage image, int[] crop) {
         int w = crop[2], h = crop[3];
         var source = new BufferedImage(w, h, BufferedImage.TYPE_4BYTE_ABGR);
         source.setRGB(0, 0, w, h, ArgbPixels.read(image), crop[0] + crop[1] * image.getWidth(), image.getWidth());

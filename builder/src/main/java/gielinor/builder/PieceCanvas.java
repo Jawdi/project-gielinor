@@ -69,17 +69,32 @@ final class PieceCanvas {
             maxY = Math.max(maxY, y1);
         }
         boolean drawn = false;
+        double ax = p[0][0], ay = p[0][1], az = p[0][2], bx = p[1][0], by = p[1][1], bz = p[1][2], cx = p[2][0], cy = p[2][1], cz = p[2][2];
+        double side = Math.signum(area);
         for (int y = y0; y <= y1; y++) {
-            for (int x = x0; x <= x1; x++) {
+            double py = y + 0.5;
+            // The part of the row that can be inside, a little too wide; each pixel in it still gets the exact test.
+            double low = x0, high = x1;
+            for (int edge = 0; edge < 3; edge++) {
+                double fromX = edge == 0 ? bx : edge == 1 ? cx : ax, fromY = edge == 0 ? by : edge == 1 ? cy : ay;
+                double toX = edge == 0 ? cx : edge == 1 ? ax : bx, toY = edge == 0 ? cy : edge == 1 ? ay : by;
+                // Inside where at + slope * px is above zero, by far more than rounding can be out by.
+                double slope = side * (fromY - toY), at = side * (fromX * (toY - py) - toX * (fromY - py)) + 1e-6;
+                if (slope > 1e-6) {
+                    low = Math.max(low, -at / slope - 1.5);
+                } else if (slope < -1e-6) {
+                    high = Math.min(high, -at / slope + 0.5);
+                }
+            }
+            for (int x = (int) Math.max(x0, Math.floor(low)), last = (int) Math.min(x1, Math.ceil(high)); x <= last; x++) {
                 double px = x + 0.5;
-                double py = y + 0.5;
-                double w0 = ((p[1][0] - px) * (p[2][1] - py) - (p[2][0] - px) * (p[1][1] - py)) / area;
-                double w1 = ((p[2][0] - px) * (p[0][1] - py) - (p[0][0] - px) * (p[2][1] - py)) / area;
+                double w0 = ((bx - px) * (cy - py) - (cx - px) * (by - py)) / area;
+                double w1 = ((cx - px) * (ay - py) - (ax - px) * (cy - py)) / area;
                 double w2 = 1 - w0 - w1;
                 if (w0 < 0 || w1 < 0 || w2 < 0) {
                     continue;
                 }
-                double d = w0 * p[0][2] + w1 * p[1][2] + w2 * p[2][2];
+                double d = w0 * az + w1 * bz + w2 * cz;
                 int i = x + y * W;
                 if (d <= depth[i]) {
                     continue;

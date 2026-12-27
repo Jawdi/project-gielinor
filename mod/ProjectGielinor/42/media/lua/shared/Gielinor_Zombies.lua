@@ -134,23 +134,20 @@ local function stripZomboid(zombie)
     return changed
 end
 
--- How often (one update in this many) a zombie is checked for what Zomboid
--- has put on it since.
-local STRIP_EVERY = 30
-
+-- Runs for every zombie on every update, so the mod's Java says which few need
+-- anything: 1 for an outfit, 2 for a body, 3 for looking over (now and then).
 local function onZombieUpdate(zombie)
-    if isClient() or zombie:isSkeleton() then
+    local needs = gielinorZombieNeeds(zombie)
+    if needs == 0 then
         return
     end
-    if not isGielinor(zombie:getOutfitName()) then
+    if needs == 1 then
         zombie:dressInPersistentOutfit(GielinorOutfits.zombies[ZombRand(#GielinorOutfits.zombies) + 1])
-        if not isGielinor(zombie:getOutfitName()) then
-            return
-        end
+        needs = gielinorZombieNeeds(zombie)
     end
-    if not GielinorBody.bodyOf(zombie:getHumanVisual()) then
+    if needs == 2 then
         makeGielinor(zombie)
-    elseif ZombRand(STRIP_EVERY) == 0 then
+    elseif needs == 3 then
         -- Wounds and underwear come off.
         local changed = stripZomboid(zombie)
         local worn = {}

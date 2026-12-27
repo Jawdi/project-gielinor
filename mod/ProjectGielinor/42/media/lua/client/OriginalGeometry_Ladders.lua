@@ -48,8 +48,7 @@ function OriginalGeometryClimbLadder:start() end
 function OriginalGeometryClimbLadder:stop() ISBaseTimedAction.stop(self) end
 function OriginalGeometryClimbLadder:perform()
     if self:isValid() then
-        self.character:teleportTo(self.target:getX()+0.5, self.target:getY()+0.5, self.target:getZ())
-        print("[OriginalGeometryPrototype] ladder transfer to " .. self.target:getX() .. "," .. self.target:getY() .. "," .. self.target:getZ())
+        gielinorStandOn(self.character, self.target)
     end
     ISBaseTimedAction.perform(self)
 end

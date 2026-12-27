@@ -3,10 +3,9 @@ if not GielinorImportedWorld then return end
 -- Server/SP only. Reviewed fountain sections hold finite untreated water.
 -- Native B42 components provide depletion and persistence; this never refills one.
 require "OriginalGeometry_WaterLocations"
+require "OriginalGeometry_Places"
 local function initialize(square)
     if not square or isClient() then return end
-    local key=square:getX()..","..square:getY()..","..square:getZ()
-    if not OriginalGeometryWaterLocations[key] then return end
     local objects=square:getObjects()
     for i=0,objects:size()-1 do
         local object=objects:get(i)
@@ -22,7 +21,7 @@ local function initialize(square)
                 else
                     local fluid=ComponentType.FluidContainer:CreateComponent()
                     fluid:setCapacity(capacity)
-                    fluid:setContainerName("Fountain water")
+                    fluid:setContainerName("Fountain")
                     -- A missing component on an already initialized object stays empty.
                     if not data.OriginalGeometryWaterInitialized then fluid:addFluid(FluidType.TaintedWater,capacity) end
                     GameEntityFactory.AddComponent(object,true,fluid)
@@ -32,7 +31,7 @@ local function initialize(square)
         end
     end
 end
-Events.LoadGridsquare.Add(initialize)
+OriginalGeometryPlaces.onLoad(OriginalGeometryWaterLocations, initialize)
 Events.OnGameStart.Add(function()
     if isClient() then return end
     for _,position in pairs(OriginalGeometryWaterLocations) do

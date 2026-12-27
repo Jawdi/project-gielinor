@@ -4,83 +4,24 @@ if not GielinorImportedWorld then return end
 require "ISUI/ISInventoryPage"
 OriginalGeometryObjects = {}
 local API = OriginalGeometryObjects
-function API.identity(object)
-    local square=object and object:getSquare()
-    local sprite=object and object:getSprite()
-    local props=sprite and sprite:getProperties()
-    local group=props and props:get("OriginalObjectGroup")
-    if not square or not group then return nil end
-    local dx,dy,dz=tonumber(props:get("OriginalObjectDX")),tonumber(props:get("OriginalObjectDY")),tonumber(props:get("OriginalObjectDZ"))
-    if not dx or not dy or not dz then return nil end
-    return {x=square:getX()-dx,y=square:getY()-dy,z=square:getZ()-dz,group=group,props=props}
-end
-local function numbers(value)
-    local result={}
-    for part in string.gmatch(value or "","[^,]+") do result[#result+1]=tonumber(part) end
-    return result
-end
+--- Every piece of the source object that `object` is a piece of, itself included.
 function API.members(object)
-    local id=API.identity(object)
-    if not id then return {} end
-    local b=numbers(id.props:get("OriginalObjectBounds"))
-    if #b~=6 or (b[4]-b[1]+1)*(b[5]-b[2]+1)*(b[6]-b[3]+1)>512 then return {} end
     local result={}
-    for z=id.z+b[3],id.z+b[6] do for x=id.x+b[1],id.x+b[4] do for y=id.y+b[2],id.y+b[5] do
-        local square=getCell():getGridSquare(x,y,z)
-        local objects=square and square:getObjects()
-        if objects then for i=0,objects:size()-1 do
-            local part=objects:get(i)
-            local other=API.identity(part)
-            if other and other.group==id.group and other.x==id.x and other.y==id.y and other.z==id.z then result[#result+1]=part end
-        end end
-    end end end
+    if object then
+        local pieces=gielinorPieces(object)
+        for i=0,pieces:size()-1 do result[#result+1]=pieces:get(i) end
+    end
     return result
 end
-function API.storage(object)
-    local id=API.identity(object)
-    if not id then return nil end
-    local a=numbers(id.props:get("OriginalStorageAnchor"))
-    if #a~=3 then return nil end
-    local square=getCell():getGridSquare(id.x+a[1],id.y+a[2],id.z+a[3])
-    local objects=square and square:getObjects()
-    if objects then for i=0,objects:size()-1 do
-        local root=objects:get(i)
-        local other=API.identity(root)
-        if other and other.group==id.group and other.x==id.x and other.y==id.y and other.z==id.z and root:getContainer() then return root end
-    end end
-end
--- Bind the engine picker itself: every slice keeps its own alpha mask, then resolves to the one inventory owner.
-function API.bindSquare(square)
-    local objects=square and square:getObjects()
-    if not objects then return end
-    for i=0,objects:size()-1 do
-        local part=objects:get(i)
-        local id=API.identity(part)
-        if id and id.props:get("OriginalStorageAnchor") then
-            local root=API.storage(part)
-            local target=root~=part and root or nil
-            if part:getRerouteMask()~=target then part:setRerouteMask(target) end
-            if root==part then
-                for _,sibling in ipairs(API.members(root)) do
-                    if sibling~=root and sibling:getRerouteMask()~=root then sibling:setRerouteMask(root) end
-                end
-            end
-        end
-    end
-end
-local routeTicks=0
-Events.LoadGridsquare.Add(API.bindSquare)
+--- The piece that holds a storage object's things, for any of its pieces.
+function API.storage(object) return object and gielinorStorage(object) end
+local ticks=0
 Events.OnTick.Add(function()
-    routeTicks=routeTicks+1
-    if routeTicks%30~=0 then return end
+    ticks=ticks+1
+    if ticks%30~=0 then return end
     for index=0,getNumActivePlayers()-1 do
         local player=getSpecificPlayer(index)
-        if player then
-            local px,py,pz=math.floor(player:getX()),math.floor(player:getY()),math.floor(player:getZ())
-            for x=px-6,px+6 do for y=py-6,py+6 do for z=pz,pz+2 do
-                API.bindSquare(getCell():getGridSquare(x,y,z))
-            end end end
-        end
+        if player then gielinorLinkStorage(math.floor(player:getX()),math.floor(player:getY()),math.floor(player:getZ())) end
     end
 end)
 local function openStorage(part,playerNum)

@@ -386,6 +386,7 @@ local function onMainMenuEnter()
     if state == "building" then
         open():watch()
     elseif state == "ready" then
+        gielinorReadAhead()
         -- Built earlier but switched off (or never switched on): switch it on.
         if not packActive() and gielinorMayReload() then
             switchOnAndReload()

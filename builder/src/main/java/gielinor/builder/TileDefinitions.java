@@ -13,8 +13,7 @@ import java.util.Map;
 
 /**
  * Zomboid's tiles and their properties, read from the install's
- * `media/tile_definitions/newtiledefinitions.tiles` (in `media` before
- * 42.23): the material each floor is
+ * `media/tile_definitions/newtiledefinitions.tiles`: the material each floor is
  * (`FloorMaterial` Grass_Dark, Sand, Water...), whether it's water, and so
  * on. The map's ground is chosen by these properties, not by tile names.
  *
@@ -28,9 +27,7 @@ final class TileDefinitions {
     final Map<String, Map<String, String>> tiles = new LinkedHashMap<>();
 
     static TileDefinitions read(Path install) throws IOException {
-        Path file = install.resolve("media/tile_definitions/newtiledefinitions.tiles");
-        if (!Files.exists(file)) file = install.resolve("media/newtiledefinitions.tiles");
-        ByteBuffer in = ByteBuffer.wrap(Files.readAllBytes(file))
+        ByteBuffer in = ByteBuffer.wrap(Files.readAllBytes(install.resolve("media/tile_definitions/newtiledefinitions.tiles")))
             .order(ByteOrder.LITTLE_ENDIAN);
         byte[] magic = new byte[4];
         in.get(magic);

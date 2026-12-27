@@ -30,7 +30,7 @@ function OriginalGeometryUseStairs:update() self.character:faceLocation(self.sta
 function OriginalGeometryUseStairs:start() end
 function OriginalGeometryUseStairs:stop() ISBaseTimedAction.stop(self) end
 function OriginalGeometryUseStairs:perform()
-    if self:isValid() then self.character:teleportTo(self.target:getX()+.5,self.target:getY()+.5,self.target:getZ()) end
+    if self:isValid() then API.arrive(self.character,self.target) end
     ISBaseTimedAction.perform(self)
 end
 function OriginalGeometryUseStairs:complete() return true end
@@ -70,49 +70,56 @@ local function use(character,stair,position)
 end
 API.approach=approach
 API.use=use
+-- Stepping onto a stair that only leads one way climbs it. Stairs that lead both ways keep their menu choices.
 local movement=setmetatable({},{__mode="k"})
-local function footprintDistance(stair,x,y)
-    local dx=math.max(stair.x-x,0,x-(stair.x+stair.width))
-    local dy=math.max(stair.y-y,0,y-(stair.y+stair.depth))
-    return dx*dx+dy*dy
+function API.arrive(character,square)
+    gielinorStandOn(character,square)
+    movement[character]={x=square:getX()+.5,y=square:getY()+.5,z=square:getZ(),time=getTimestampMs(),arrived={x=square:getX()+.5,y=square:getY()+.5}}
 end
-function API.onMove(character)
-    local x,y,z=character:getX(),character:getY(),math.floor(character:getZ())
-    local old=movement[character]
-    movement[character]={x=x,y=y,z=z,arrival=old and old.arrival}
-    if not old or old.z~=z then return end
-    if old.arrival then
-        if (x-old.arrival.x)^2+(y-old.arrival.y)^2<2.25 then return end
-        movement[character].arrival=nil
+local function covers(stair,x,y) return x>=stair.x and x<stair.x+stair.width and y>=stair.y and y<stair.y+stair.depth end
+-- The linked stair stepped onto by crossing from one square to another. A landing can be part of the stair above it,
+-- so its open stairwell counts from there too.
+local function entered(x,y,z,fromX,fromY,open)
+    local pieces=gielinorNear(x,y,z,2,1,"OriginalStairWay")
+    for i=0,pieces:size()-1 do
+        local stair=stairOf(pieces:get(i))
+        if stair and stair.z==z and stair.links and covers(stair,x,y) and (open or not covers(stair,fromX,fromY)) then return stair end
     end
-    if (x-old.x)^2+(y-old.y)^2<.0001 then return end
-    local seen={}
-    for sx=math.floor(x)-2,math.floor(x)+2 do for sy=math.floor(y)-2,math.floor(y)+2 do
-        local square=getCell():getGridSquare(sx,sy,z)
-        local objects=square and square:getObjects()
-        if objects then for i=0,objects:size()-1 do
-            local stair=stairOf(objects:get(i))
-            if stair and stair.z==z and stair.links then
-                local key=stair.x..","..stair.y..","..stair.z
-                if not seen[key] then
-                    seen[key]=true
-                    -- Ambiguous multi-direction landings retain explicit menu choices.
-                    -- Stepping into the stair's footprint climbs it; walking past or around it doesn't.
-                    local position=stair.links.up and not stair.links.down and stair.links.up or stair.links.down and not stair.links.up and stair.links.down
-                    if position and footprintDistance(stair,x,y)==0 and footprintDistance(stair,old.x,old.y)>0 then
-                        local target=getCell():getGridSquare(position[1],position[2],position[3])
-                        if supported(target) then
-                            character:teleportTo(target:getX()+.5,target:getY()+.5,target:getZ())
-                            movement[character]={x=target:getX()+.5,y=target:getY()+.5,z=target:getZ(),arrival={x=target:getX()+.5,y=target:getY()+.5}}
-                            return
-                        end
-                    end
-                end
-            end
-        end end
-    end end
 end
-Events.OnPlayerMove.Add(API.onMove)
+function API.onUpdate(character)
+    local was=movement[character]
+    local x,y,z=character:getX(),character:getY(),math.floor(character:getZ())
+    if not was then movement[character]={x=x,y=y,z=z,time=getTimestampMs()} return end
+    if x==was.x and y==was.y and z==was.z then return end
+    local fromX,fromY,fromZ,now=was.x,was.y,was.z,getTimestampMs()
+    -- Whoever has just arrived is held at the stairs' edge until they stop or walk away, so keeping a key down
+    -- doesn't take them straight back.
+    local arrived=was.arrived
+    if arrived and (now-was.time>300 or (x-arrived.x)^2+(y-arrived.y)^2>=2.25) then arrived=nil end
+    was.x,was.y,was.z,was.time,was.arrived=x,y,z,now,arrived
+    local squareX,squareY=math.floor(x),math.floor(y)
+    if z~=fromZ or squareX==math.floor(fromX) and squareY==math.floor(fromY) or character:getVehicle() then return end
+    local here=getCell():getGridSquare(squareX,squareY,z)
+    if not here then return end
+    local open=not here:TreatAsSolidFloor()
+    local below=open and getCell():getGridSquare(squareX,squareY,z-1)
+    -- A stair with a slope is walked, both ways.
+    if here:hasSlopedSurface() or below and below:hasSlopedSurface() then return end
+    local stair=entered(squareX,squareY,z,math.floor(fromX),math.floor(fromY),open)
+    if not stair then return end
+    local up,down=stair.links.up,stair.links.down
+    local position=not (up and down) and (up or down)
+    local target=position and not arrived and getCell():getGridSquare(position[1],position[2],position[3])
+    if supported(target) then API.arrive(character,target) return end
+    if arrived or open then
+        local back=getCell():getGridSquare(math.floor(fromX),math.floor(fromY),z)
+        if back then
+            character:setForceX(fromX) character:setForceY(fromY) character:setCurrent(back)
+            was.x,was.y=fromX,fromY
+        end
+    end
+end
+Events.OnPlayerUpdate.Add(API.onUpdate)
 Events.OnFillWorldObjectContextMenu.Add(function(player,context,worldobjects,test)
     local character=getSpecificPlayer(player)
     if not character then return end

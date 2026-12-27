@@ -12,6 +12,7 @@ import org.lwjgl.stb.STBDXT;
 import org.lwjgl.system.MemoryUtil;
 import zombie.GameWindow;
 import zombie.core.SpriteRenderer;
+import zombie.core.math.PZMath;
 import zombie.core.opengl.RenderThread;
 import zombie.core.textures.*;
 import zombie.core.utils.BooleanGrid;
@@ -24,6 +25,10 @@ import zombie.iso.*;
  * pages used around each player are read in the background; one that's drawn
  * before it has arrived is loaded on the spot, so art is never missing. The
  * builder lays the pages out by place (WorldArtPlaces) and writes the index.
+ *
+ * Our world uses little of the base game's tile art, 546 pages which the game
+ * compresses on the drawing thread as a world loads. In our world those come
+ * the same way, all of them, after the pages round the players.
  */
 public final class PageCache {
     static final long LIMIT=Long.getLong("gielinor.pages.gpuBytes",768L*1024*1024);
@@ -32,15 +37,20 @@ public final class PageCache {
     static final int AHEAD=READERS*3;
     static final long IDLE=Long.getLong("gielinor.pages.idleMs",10_000)*1_000_000;
     static final class Page {
-        final int number;
-        TextureID texture;BooleanGrid mask;int flags,min,mag;
+        final String pack,name;final boolean ours;
+        TextureID texture;BooleanGrid mask;int[] clear;int flags,min,mag;
         volatile FutureTask<Art> reading;
         volatile boolean resident;
         long used,bytes;
-        Page(int number){this.number=number;}
+        Page(String pack,String name,boolean ours){this.pack=pack;this.name=name;this.ours=ours;}
     }
     /** A page ready for the graphics card: every mipmap in turn, compressed or as RGBA, and its click mask. */
-    record Art(ByteBuffer pixels,int[] sizes,boolean compressed,BooleanGrid mask){}
+    record Art(ByteBuffer pixels,int[] sizes,int[] widths,int[] heights,boolean compressed,BooleanGrid mask){}
+    /** The base game's packs of tile art. */
+    static final Set<String> BASE=Set.of("Tiles2x","Tiles2x.floor","Overlays2x","JumboTrees2x","JumboTreesBigs2x","B42ChunkCaching2x","B42ChunkCaching2x.floor","Clock2x");
+    /** The base game's pages the game has asked for, and how far through them we are. */
+    static final List<Page> base=new ArrayList<>();
+    static int baseAt;
     static String pack,prefix;
     static int size,block;
     static Page[] pages=new Page[0];
@@ -56,12 +66,13 @@ public final class PageCache {
     static long nextUpload,nextLook,nextReport;
     static boolean ticking,changed,checked;
     public static long residentBytes,peakBytes;
-    public static int background,onDraw,evicted;
+    public static int background,onDraw,evicted,baseLoaded;
+    public static long baseBytes;
     public static double onDrawMs,worstMs,uploadMs;
 
     static Field id,params,mask,gridValue,flagsOf,packName,pageName,subTexture;
     static Field[] sizes;
-    static int[] emptyMask;
+    static final Map<Long,int[]> clearMasks=new HashMap<>();
     static final ExecutorService readers=Executors.newFixedThreadPool(READERS,r->{var t=new Thread(r,"Gielinor art pages");t.setDaemon(true);t.setPriority(Thread.MIN_PRIORITY+1);return t;});
 
     static Field field(Class<?> type,String name)throws Exception{var f=type.getDeclaredField(name);f.setAccessible(true);return f;}
@@ -71,7 +82,7 @@ public final class PageCache {
             var it=lines.iterator();
             String[] head=it.next().split("\t");
             pack=head[1];prefix=head[3];pages=new Page[Integer.parseInt(head[5])];size=Integer.parseInt(head[7]);block=Integer.parseInt(head[9]);
-            for(int i=0;i<pages.length;i++)pages[i]=new Page(i);
+            for(int i=0;i<pages.length;i++)pages[i]=new Page(pack,prefix+i,true);
             while(it.hasNext()) {
                 String[] row=it.next().split("\t");
                 blocks.put(key(Integer.parseInt(row[0]),Integer.parseInt(row[1])),Arrays.stream(row[2].split(",")).mapToInt(Integer::parseInt).toArray());
@@ -82,7 +93,7 @@ public final class PageCache {
         sizes=new Field[]{field(type,"width"),field(type,"height"),field(type,"widthHw"),field(type,"heightHw")};
         subTexture=field(TextureID.TextureIDAssetParams.class,"subTexture");
         packName=field(FileSystem.SubTexture.class,"packName");pageName=field(FileSystem.SubTexture.class,"pageName");
-        gridValue=field(BooleanGrid.class,"value");emptyMask=new int[(size+31)/32*size];
+        gridValue=field(BooleanGrid.class,"value");
         active=true;
         System.out.println("GIELINOR pages: "+pages.length+" pages of "+size+", loaded as needed; "+blocks.size()+" map blocks indexed; graphics memory limit "+(LIMIT>>20)+" MB");
     }
@@ -93,20 +104,33 @@ public final class PageCache {
         if(!active)return false;
         try {
             var texture=(TextureID)asset;Object given=params.get(texture),sub=given==null?null:subTexture.get(given);
-            if(sub==null||!pack.equals(packName.get(sub)))return false;
-            String name=(String)pageName.get(sub);if(!name.startsWith(prefix))return false;
-            int number=Integer.parseInt(name.substring(prefix.length()));if(number>=pages.length)throw new Problem("Art page "+name+" isn't in the index");
-            var page=pages[number];
+            if(sub==null)return false;
+            String from=(String)packName.get(sub),name=(String)pageName.get(sub);
+            Page page;int width=size,height=size;
+            if(from.equals(pack)&&name.startsWith(prefix)) {
+                int number=Integer.parseInt(name.substring(prefix.length()));
+                if(number>=pages.length)throw new Problem("Art page "+name+" isn't in the index");
+                page=pages[number];
+            } else if(WorldMapBinding.active&&BASE.contains(from)) {
+                page=new Page(from,name,false);
+                try(var in=open(page)){var head=ByteBuffer.wrap(in.readNBytes(24));width=head.getInt(16);height=head.getInt(20);}
+            } else return false;
             page.texture=texture;page.flags=flagsOf.getInt(texture);
-            for(var f:sizes)f.setInt(texture,size);
+            sizes[0].setInt(texture,width);sizes[1].setInt(texture,height);
+            sizes[2].setInt(texture,PZMath.smallestEncompassingPowerOfTwo(width));sizes[3].setInt(texture,PZMath.smallestEncompassingPowerOfTwo(height));
             field(TextureID.class,"solid").setBoolean(texture,true); // as a page read from a PNG is
             // Each sprite keeps a window onto this grid for clicks; its bits come and go with the page.
-            page.mask=new BooleanGrid(size,size);gridValue.set(page.mask,emptyMask);mask.set(texture,page.mask);
+            if((page.flags&8)!=0) {
+                page.mask=new BooleanGrid(width,height);int across=(width+31)/32,down=height;
+                synchronized(clearMasks){page.clear=clearMasks.computeIfAbsent((long)across<<32|down,k->MemorySaver.packed(new int[across*down],across,down));}
+                gridValue.set(page.mask,page.clear);mask.set(texture,page.mask);
+            }
             // The wall drawing asks whether a page has mipmaps before it's drawn.
             page.min=(page.flags&64)!=0?GL11.GL_LINEAR_MIPMAP_LINEAR:(page.flags&1)!=0?GL11.GL_NEAREST:GL11.GL_LINEAR;
             page.mag=(page.flags&2)!=0?GL11.GL_NEAREST:GL11.GL_LINEAR;
             texture.setMinFilter(page.min);texture.setMagFilter(page.mag);
             byTexture.put(texture,page);
+            if(!page.ours)synchronized(base){base.add(page);}
             texture.getAssetManager().onDataReloaded(texture);
             return true;
         }catch(Exception e){throw new Problem("Cannot defer a Gielinor art page",e);}
@@ -147,17 +171,18 @@ public final class PageCache {
     static FutureTask<Art> read(Page page) {
         synchronized(page) {
             if(page.reading==null){
-                page.reading=new FutureTask<>(()->prepare(page.number,page.flags));
+                page.reading=new FutureTask<>(()->prepare(page));
                 outstanding.incrementAndGet();
             }
             return page.reading;
         }
     }
 
-    static ImageData decode(int number,int flags)throws Exception {
-        try(var in=new BufferedInputStream(GameWindow.fileSystem.openStream(GameWindow.fileSystem.getTexturePackDevice(pack),prefix+number),1<<16)) {
-            var image=new ImageData(in,(flags&8)!=0);
-            if((flags&64)!=0)image.initMipMaps();
+    static InputStream open(Page page)throws IOException{return GameWindow.fileSystem.openStream(GameWindow.fileSystem.getTexturePackDevice(page.pack),page.name);}
+    static ImageData decode(Page page)throws Exception {
+        try(var in=new BufferedInputStream(open(page),1<<16)) {
+            var image=new ImageData(in,(page.flags&8)!=0);
+            if((page.flags&64)!=0)image.initMipMaps();
             return image;
         }
     }
@@ -165,32 +190,36 @@ public final class PageCache {
      * Reads a page and does the slow work, any thread. The game leaves compressing to the graphics driver,
      * which does it as the page is uploaded and holds up drawing for about 30 ms a page.
      */
-    static Art prepare(int number,int flags)throws Exception {
-        var image=decode(number,flags);
-        boolean pack=(flags&4)!=0&&squeeze;
-        int levels=(flags&64)!=0?image.getMipMapCount():1,total=0;
-        int[] sizes=new int[levels];
-        for(int i=0;i<levels;i++){int side=Math.max(1,size>>i),b=(side+3)/4;sizes[i]=pack?b*b*16:side*side*4;total+=sizes[i];}
+    static Art prepare(Page page)throws Exception {
+        var image=decode(page);
+        boolean pack=(page.flags&4)!=0&&squeeze;
+        int levels=(page.flags&64)!=0?image.getMipMapCount():1,total=0;
+        int[] sizes=new int[levels],widths=new int[levels],heights=new int[levels];
+        for(int i=0;i<levels;i++) {
+            var level=levels==1?image.getData():image.getMipMapData(i);
+            widths[i]=levels==1?image.getWidthHW():level.width;heights[i]=levels==1?image.getHeightHW():level.height;
+            sizes[i]=pack?(widths[i]+3)/4*((heights[i]+3)/4)*16:widths[i]*heights[i]*4;total+=sizes[i];
+        }
         var out=MemoryUtil.memAlloc(total);
         for(int i=0;i<levels;i++) {
             var from=(levels==1?image.getData():image.getMipMapData(i)).getBuffer();from.rewind();
-            if(pack)squeeze(from,Math.max(1,size>>i),out);
+            if(pack)squeeze(from,widths[i],heights[i],out);
             else {from.limit(sizes[i]);out.put(from);from.clear();}
         }
         out.flip();
         var mask=image.mask;image.dispose();
-        if(mask!=null)gridValue.set(mask,MemorySaver.packed((int[])gridValue.get(mask),(size+31)/32,size));
-        return new Art(out,sizes,pack,mask);
+        if(mask!=null)gridValue.set(mask,MemorySaver.packed((int[])gridValue.get(mask),mask.getWidth(),mask.getHeight()));
+        return new Art(out,sizes,widths,heights,pack,mask);
     }
     static boolean squeeze;
     /** One mipmap as DXT5, the format drivers choose for the game's compressed art. */
-    static void squeeze(ByteBuffer rgba,int side,ByteBuffer out) {
+    static void squeeze(ByteBuffer rgba,int width,int height,ByteBuffer out) {
         var pixels=rgba.duplicate().order(ByteOrder.nativeOrder()).asIntBuffer();
         var block=MemoryUtil.memAlloc(64);var ints=block.asIntBuffer();
         try {
-            for(int y=0;y<side;y+=4)for(int x=0;x<side;x+=4) {
+            for(int y=0;y<height;y+=4)for(int x=0;x<width;x+=4) {
                 int any=0;
-                for(int j=0;j<4;j++)for(int i=0;i<4;i++){int p=pixels.get(Math.min(y+j,side-1)*side+Math.min(x+i,side-1));any|=p;ints.put(j*4+i,p);}
+                for(int j=0;j<4;j++)for(int i=0;i<4;i++){int p=pixels.get(Math.min(y+j,height-1)*width+Math.min(x+i,width-1));any|=p;ints.put(j*4+i,p);}
                 if(any==0){out.putLong(0).putLong(0);continue;}
                 int at=out.position();
                 STBDXT.stb_compress_dxt_block(out.slice(at,16),block,true,STBDXT.STB_DXT_HIGHQUAL);
@@ -206,7 +235,7 @@ public final class PageCache {
             Art art=task.get();
             page.reading=null;outstanding.decrementAndGet();
             long from=System.nanoTime();
-            if(art.mask()!=null)gridValue.set(page.mask,gridValue.get(art.mask()));
+            if(page.mask!=null)gridValue.set(page.mask,gridValue.get(art.mask()));
             // As TextureID.generateHwId sets one up.
             int handle=GL11.glGenTextures(),target=GL11.GL_TEXTURE_2D;
             GL11.glBindTexture(target,Texture.lastTextureID=handle);SpriteRenderer.ringBuffer.restoreBoundTextures=true;
@@ -215,17 +244,18 @@ public final class PageCache {
             GL11.glTexParameteri(target,GL11.GL_TEXTURE_WRAP_S,wrap);GL11.glTexParameteri(target,GL11.GL_TEXTURE_WRAP_T,wrap);
             int at=0;
             for(int level=0;level<art.sizes().length;level++) {
-                int side=Math.max(1,size>>level);var pixels=art.pixels().slice(at,art.sizes()[level]);at+=art.sizes()[level];
-                if(art.compressed())GL13.glCompressedTexImage2D(target,level,EXTTextureCompressionS3TC.GL_COMPRESSED_RGBA_S3TC_DXT5_EXT,side,side,0,pixels);
-                else GL11.glTexImage2D(target,level,(page.flags&4)!=0?GL13.GL_COMPRESSED_RGBA:GL11.GL_RGBA,side,side,0,GL11.GL_RGBA,GL11.GL_UNSIGNED_BYTE,pixels);
+                int width=art.widths()[level],height=art.heights()[level];var pixels=art.pixels().slice(at,art.sizes()[level]);at+=art.sizes()[level];
+                if(art.compressed())GL13.glCompressedTexImage2D(target,level,EXTTextureCompressionS3TC.GL_COMPRESSED_RGBA_S3TC_DXT5_EXT,width,height,0,pixels);
+                else GL11.glTexImage2D(target,level,(page.flags&4)!=0?GL13.GL_COMPRESSED_RGBA:GL11.GL_RGBA,width,height,0,GL11.GL_RGBA,GL11.GL_UNSIGNED_BYTE,pixels);
             }
             MemoryUtil.memFree(art.pixels());
             page.texture.setMinFilter(page.min);page.texture.setMagFilter(page.mag);id.setInt(page.texture,handle);
             page.bytes=at;
-            page.used=System.nanoTime();page.resident=true;resident.add(page);changed=true;
-            residentBytes+=page.bytes;peakBytes=Math.max(peakBytes,residentBytes);uploadMs+=(System.nanoTime()-from)/1e6;
+            page.used=System.nanoTime();page.resident=true;changed=true;uploadMs+=(System.nanoTime()-from)/1e6;
+            if(!page.ours){baseLoaded++;baseBytes+=page.bytes;return;}
+            resident.add(page);residentBytes+=page.bytes;peakBytes=Math.max(peakBytes,residentBytes);
             evict();
-        }catch(Exception e){throw new Problem("Cannot load Gielinor art page "+page.number,e);}
+        }catch(Exception e){throw new Problem("Cannot load art page "+page.name,e);}
         finally{ticking=before;}
     }
 
@@ -242,7 +272,7 @@ public final class PageCache {
     }
     static void drop(Page page)throws Exception {
         GL11.glDeleteTextures(id.getInt(page.texture));id.setInt(page.texture,-1);
-        gridValue.set(page.mask,emptyMask);
+        gridValue.set(page.mask,page.clear);
         page.resident=false;resident.remove(page);residentBytes-=page.bytes;evicted++;
         Texture.lastTextureID=-1;SpriteRenderer.ringBuffer.restoreBoundTextures=true;
     }
@@ -263,6 +293,7 @@ public final class PageCache {
             while(outstanding.get()<AHEAD) {
                 Page next=null;
                 for(var p:wanted)if(!p.resident&&p.reading==null){next=p;break;}
+                synchronized(base){while(next==null&&baseAt<base.size()){var p=base.get(baseAt++);if(!p.resident&&p.reading==null)next=p;}}
                 if(next==null)break;
                 readers.execute(read(next));arriving.add(next);
             }
@@ -296,8 +327,8 @@ public final class PageCache {
         }
     }
     public static String report() {
-        return String.format(Locale.ROOT,"%d loaded (%.0f MB, peak %.0f MB); %d in the background, %d while drawing (%.0f ms in all, worst %.0f ms); uploads %.0f ms; %d dropped; %d of %d nearby waiting",
-            resident.size(),residentBytes/1e6,peakBytes/1e6,background,onDraw,onDrawMs,worstMs,uploadMs,evicted,wanted.stream().filter(p->!p.resident).count(),wanted.size());
+        return String.format(Locale.ROOT,"%d loaded (%.0f MB, peak %.0f MB); %d in the background, %d while drawing (%.0f ms in all, worst %.0f ms); uploads %.0f ms; %d dropped; %d of %d nearby waiting; the base game's art %d of %d (%.0f MB)",
+            resident.size(),residentBytes/1e6,peakBytes/1e6,background,onDraw,onDrawMs,worstMs,uploadMs,evicted,wanted.stream().filter(p->!p.resident).count(),wanted.size(),baseLoaded,base.size(),baseBytes/1e6);
     }
 }
 

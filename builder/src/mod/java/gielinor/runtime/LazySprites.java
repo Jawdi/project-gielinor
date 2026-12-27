@@ -29,10 +29,13 @@ import zombie.tileDepth.*;
 /**
  * Makes the world's sprites when something first asks for them.
  *
- * Most of our sprites have the same properties as others, so the game's own
- * loader is given a file of just the different sets to read. The state of each
- * sprite it makes is noted in a small table and the sprite is dropped. Asking the game's sprite maps for a name or an id makes the sprite
- * again from the table, with its texture and depth picture, and keeps it.
+ * Most of our sprites have the same properties as others, and where they
+ * differ it's mostly in our own labels (which piece of which object it is),
+ * which mean nothing to the game. So the game's own loader is given a file of
+ * just the different sets of its properties to read. The state of each sprite
+ * it makes is noted in a small table and the sprite is dropped. Asking the
+ * game's sprite maps for a name or an id makes the sprite again from the
+ * table, with its labels, its texture and depth picture, and keeps it.
  */
 public final class LazySprites {
     static final String PREFIX = "original_geometry_";
@@ -49,12 +52,15 @@ public final class LazySprites {
         final String name;
         final int base;
         final int[] kinds;
+        /** Each sprite's set of labels, or -1. */
+        final int[] labels;
         final AtomicReferenceArray<IsoSprite> made;
 
-        Sheet(String name, int base, int[] kinds) {
+        Sheet(String name, int base, int[] kinds, int[] labels) {
             this.name = name;
             this.base = base;
             this.kinds = kinds;
+            this.labels = labels;
             made = new AtomicReferenceArray<>(kinds.length);
         }
     }
@@ -70,6 +76,16 @@ public final class LazySprites {
     private static int kindCount, kindEnd, madeCount;
     private static Map<List<Object>, Integer> knownShapes = new HashMap<>();
     private static Map<ByteBuffer, Integer> knownKinds = new HashMap<>();
+
+    /** What our own properties' names start with. The game stores them and does nothing else with them. */
+    private static final byte[] LABEL = "Original".getBytes(StandardCharsets.ISO_8859_1);
+    /** Every different label: a name and a value. */
+    private static final List<String[]> labels = new ArrayList<>();
+    private static Map<ByteBuffer, Integer> knownLabels = new HashMap<>();
+    /** The different sets of labels one after another, as numbers of labels, and where each set starts. */
+    private static int[] labelSets = new int[1 << 12], labelSetAt = new int[1 << 12];
+    private static int labelSetCount;
+
     /** Sprites that loops over every sprite have to meet. */
     private static final List<String> needed = new ArrayList<>();
     private static final Set<String> containers = new HashSet<>();
@@ -125,6 +141,7 @@ public final class LazySprites {
         intMap = field(IsoSpriteManager.class, "intMap");
         images = field(IsoWorld.class, "tileImages");
         allTiles = field(IsoWorld.class, "allTiles");
+        valueLists = field(IsoWorld.class, "PropertyValueMap");
         spriteId = IsoWorld.class.getDeclaredMethod("getSpriteID", int.class, int.class, int.class);
         spriteId.setAccessible(true);
         packs = field(GameWindow.class, "texturePacks");
@@ -141,11 +158,14 @@ public final class LazySprites {
     // ---- Reading each set of properties once ----
 
     private static final String SETS = PREFIX + "sets";
-    private static Field images, allTiles;
+    private static Field images, allTiles, valueLists;
     private static Method spriteId;
 
-    /** A file's sheets, each sprite as the number of its set of properties, and a file of just the sets for the game to read. */
-    private record Distinct(Path file, int count, List<String> names, List<String> pictures, List<Integer> numbers, List<int[]> sets) {
+    /**
+     * A file's sheets, each sprite as the number of its set of properties, and a file of just the game's part of the sets
+     * for the game to read. For each set: which of those it is, and its set of labels.
+     */
+    private record Distinct(Path file, int count, List<String> names, List<String> pictures, List<Integer> numbers, List<int[]> sets, int[] game, int[] labels) {
     }
 
     private static final Map<String, Distinct> read = new HashMap<>();
@@ -162,10 +182,10 @@ public final class LazySprites {
             throw new IOException("not a file of tile definitions");
         }
         var result = new Distinct(Files.createTempFile(Path.of(ZomboidFileSystem.instance.getCacheDir()), SETS, ".tiles"), 0, new ArrayList<>(),
-            new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
+            new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), null, null);
         result.file.toFile().deleteOnExit();
         var known = new HashMap<ByteBuffer, Integer>();
-        var different = new ArrayList<ByteBuffer>();
+        var full = new ArrayList<ByteBuffer>();
         for (int sheets = in.getInt(), s = 0; s < sheets; s++) {
             String name = line(in).trim();
             if (!ours(name + "_0")) {
@@ -185,14 +205,28 @@ public final class LazySprites {
                 }
                 in.position(at);
                 var set = ByteBuffer.wrap(bytes, from, at - from).slice();
-                Integer number = known.putIfAbsent(set, different.size());
+                Integer number = known.putIfAbsent(set, full.size());
                 if (number == null) {
-                    number = different.size();
-                    different.add(set);
+                    number = full.size();
+                    full.add(set);
                 }
                 sets[i] = number;
             }
             result.sets.add(sets);
+        }
+        var different = new ArrayList<ByteBuffer>();
+        int[] game = new int[full.size()], labelled = new int[full.size()];
+        known.clear();
+        var knownSets = new HashMap<IntBuffer, Integer>();
+        for (int i = 0; i < game.length; i++) {
+            var parts = split(full.get(i));
+            Integer number = known.putIfAbsent(parts.game, different.size());
+            if (number == null) {
+                number = different.size();
+                different.add(parts.game);
+            }
+            game[i] = number;
+            labelled[i] = parts.labels.hasRemaining() ? knownSets.computeIfAbsent(parts.labels, LazySprites::keepLabels) : -1;
         }
         try (var out = new DataOutputStream(new BufferedOutputStream(Files.newOutputStream(result.file), 1 << 16))) {
             out.writeInt(0x74646566);
@@ -209,7 +243,71 @@ public final class LazySprites {
                 }
             }
         }
-        return new Distinct(result.file, different.size(), result.names, result.pictures, result.numbers, result.sets);
+        return new Distinct(result.file, different.size(), result.names, result.pictures, result.numbers, result.sets, game, labelled);
+    }
+
+    private record Parts(ByteBuffer game, IntBuffer labels) {
+    }
+
+    /** A set of properties as the game's part of it, written as in the file, and the numbers of its labels. */
+    private static Parts split(ByteBuffer set) {
+        byte[] bytes = set.array();
+        int at = set.arrayOffset(), count = set.order(ByteOrder.LITTLE_ENDIAN).getInt(0), kept = 0, end = 4;
+        var game = new byte[set.limit()];
+        var numbers = new int[count];
+        int labelCount = 0;
+        at += 4;
+        for (int i = 0; i < count; i++) {
+            int from = at;
+            for (int lines = 0; lines < 2; lines++) {
+                while (bytes[at++] != '\n') {
+                }
+            }
+            if (Arrays.equals(bytes, from, Math.min(from + LABEL.length, at), LABEL, 0, LABEL.length)) {
+                var label = ByteBuffer.wrap(bytes, from, at - from).slice();
+                Integer number = knownLabels.get(label);
+                if (number == null) {
+                    var text = new String(bytes, from, at - from, StandardCharsets.ISO_8859_1);
+                    int line = text.indexOf('\n');
+                    knownLabels.put(label, number = labels.size());
+                    labels.add(new String[]{text.substring(0, line).trim(), text.substring(line + 1).trim()});
+                }
+                numbers[labelCount++] = number;
+            } else {
+                System.arraycopy(bytes, from, game, end, at - from);
+                end += at - from;
+                kept++;
+            }
+        }
+        var wrapped = ByteBuffer.wrap(game, 0, end).slice().order(ByteOrder.LITTLE_ENDIAN);
+        wrapped.putInt(0, kept);
+        return new Parts(wrapped, IntBuffer.wrap(numbers, 0, labelCount));
+    }
+
+    private static int keepLabels(IntBuffer set) {
+        int from = labelSetAt[labelSetCount], to = from + set.remaining();
+        if (to > labelSets.length) {
+            labelSets = Arrays.copyOf(labelSets, Math.max(to, labelSets.length * 2));
+        }
+        set.duplicate().get(labelSets, from, to - from);
+        if (labelSetCount + 1 == labelSetAt.length) {
+            labelSetAt = Arrays.copyOf(labelSetAt, labelSetAt.length * 2);
+        }
+        labelSetAt[++labelSetCount] = to;
+        return labelSetCount - 1;
+    }
+
+    /** Adds the labels found since `from` to the values the game numbers, as reading them from a file would. */
+    private static void nameLabels(int from) throws ReflectiveOperationException {
+        @SuppressWarnings("unchecked")
+        var lists = (Map<String, ArrayList<String>>) valueLists.get(null);
+        var listed = new HashMap<String, Set<String>>();
+        for (String[] label : labels.subList(from, labels.size())) {
+            var list = lists.computeIfAbsent(label[0], name -> new ArrayList<>());
+            if (listed.computeIfAbsent(label[0], name -> new HashSet<>(list)).add(label[1])) {
+                list.add(label[1]);
+            }
+        }
     }
 
     private static String line(ByteBuffer in) {
@@ -225,13 +323,15 @@ public final class LazySprites {
             return false;
         }
         try {
+            int before = labels.size();
             var distinct = distinct(file);
             read.put(file, distinct);
+            nameLabels(before);
             @SuppressWarnings("unchecked")
             var listed = (List<String>) images.get(world);
-            int before = listed.size();
+            int pictures = listed.size();
             world.LoadTileDefinitionsPropertyStrings(manager, distinct.file.toString(), number);
-            listed.subList(before, listed.size()).clear();
+            listed.subList(pictures, listed.size()).clear();
             listed.addAll(distinct.pictures);
             return true;
         } catch (IOException | ReflectiveOperationException e) {
@@ -271,7 +371,8 @@ public final class LazySprites {
                 if (base < 1 || base % SHEET != 0 || sheets.containsKey(name)) {
                     throw new Problem("Sheet " + name + " can't have the sprite ids from " + base);
                 }
-                add(new Sheet(name, base, Arrays.stream(distinct.sets.get(s)).map(set -> kindOf[set]).toArray()));
+                int[] sets = distinct.sets.get(s);
+                add(new Sheet(name, base, Arrays.stream(sets).map(set -> kindOf[distinct.game[set]]).toArray(), Arrays.stream(sets).map(set -> distinct.labels[set]).toArray()));
                 if (Core.debug) {
                     @SuppressWarnings("unchecked")
                     var listed = (Map<String, ArrayList<String>>) allTiles.get(world);
@@ -297,6 +398,11 @@ public final class LazySprites {
     private static void finish() {
         knownShapes = new HashMap<>();
         knownKinds = new HashMap<>();
+        if (read.isEmpty()) {
+            knownLabels = new HashMap<>();
+            labelSets = Arrays.copyOf(labelSets, Math.max(1, labelSetAt[labelSetCount]));
+            labelSetAt = Arrays.copyOf(labelSetAt, labelSetCount + 1);
+        }
         kinds = Arrays.copyOf(kinds, kindEnd);
         for (String name : needed) {
             find(name);
@@ -315,7 +421,7 @@ public final class LazySprites {
                 }
             }
         }
-        System.out.println("GIELINOR: " + sheets.size() + " sheets of sprites kept as " + kindCount + " kinds, " + (kindEnd >> 10) + " KB; " + madeCount + " made");
+        System.out.println("GIELINOR: " + sheets.size() + " sheets of sprites kept as " + kindCount + " kinds with " + labelSetCount + " sets of labels, " + (kindEnd + labelSetAt[labelSetCount] * 4 + labelSetCount * 4 >> 10) + " KB; " + madeCount + " made");
     }
 
     private static void add(Sheet sheet) {
@@ -524,7 +630,12 @@ public final class LazySprites {
             key[at] = note.getShort();
             value[at] = note.getShort();
         }
-        if ((boolean) shape[n]) {
+        int set = sheet.labels[i];
+        for (int l = set < 0 ? 0 : labelSetAt[set], end = set < 0 ? 0 : labelSetAt[set + 1]; l < end; l++) {
+            var label = labels.get(labelSets[l]);
+            properties.set(label[0], label[1]);
+        }
+        if ((boolean) shape[n] || set >= 0) {
             properties.CreateKeySet();
         }
         sprite.name = sheet.name + "_" + i;
@@ -583,6 +694,11 @@ public final class LazySprites {
             kinds = new byte[1 << 20];
             kindAt = new int[1 << 12];
             kindCount = kindEnd = madeCount = 0;
+            labels.clear();
+            knownLabels = new HashMap<>();
+            labelSets = new int[1 << 12];
+            labelSetAt = new int[1 << 12];
+            labelSetCount = 0;
             needed.clear();
             containers.clear();
             neededKinds.clear();

@@ -30,6 +30,8 @@ final class MonsterBehavior extends BaseAnimalBehavior {
     /** How much poison a poisonous blow leaves, of 100, and how much a burn hurts. */
     private static final float POISON = 12, BURN = 8;
     private final Monster monster;
+    /** What it does besides, if it's a boss. */
+    private final BossMoves moves;
     private final float homeX, homeY;
     private final int homeZ;
     private IsoPlayer target;
@@ -40,6 +42,7 @@ final class MonsterBehavior extends BaseAnimalBehavior {
     MonsterBehavior(Monster monster) {
         super(monster);
         this.monster = monster;
+        this.moves = monster.kind.boss() ? new BossMoves(monster) : null;
         this.homeX = monster.getX();
         this.homeY = monster.getY();
         this.homeZ = (int) Math.floor(monster.getZ());
@@ -66,9 +69,10 @@ final class MonsterBehavior extends BaseAnimalBehavior {
         }
     }
 
-    /** Told of each blow as it lands. */
-    void struck() {
+    /** Told of each blow as it lands. Returns how much harder than usual it is. */
+    float struck() {
         struck = true;
+        return moves == null ? 1 : moves.harder();
     }
 
     /** What some monsters' blows do besides: poison, and a dragon's fire. */
@@ -76,6 +80,9 @@ final class MonsterBehavior extends BaseAnimalBehavior {
         struck = false;
         if (target == null || target.isDead()) {
             return;
+        }
+        if (moves != null) {
+            moves.landed(target);
         }
         if (monster.kind.poison() && Rand.NextBool(4)) {
             target.getStats().add(CharacterStat.POISON, POISON);
@@ -94,6 +101,9 @@ final class MonsterBehavior extends BaseAnimalBehavior {
         repath = Math.max(0, repath - seconds);
         still = Math.max(0, still - seconds);
         rooted = Math.max(0, rooted - seconds);
+        if (moves != null) {
+            moves.update(seconds);
+        }
         think -= seconds;
         if (think > 0) {
             return;
@@ -104,6 +114,10 @@ final class MonsterBehavior extends BaseAnimalBehavior {
         }
         if (monster.getAttackedBy() instanceof IsoPlayer attacker) {
             monster.setAttackedBy(null);
+            if (moves != null && moves.digsAway()) {
+                target = null;
+                return;
+            }
             if (worthwhile(attacker)) {
                 target = attacker;
                 returning = false;
@@ -204,6 +218,9 @@ final class MonsterBehavior extends BaseAnimalBehavior {
                 if (shot != null) {
                     // The mod's scripts draw it on its way (Gielinor_MonsterWorld).
                     LuaEventManager.triggerEvent(WorldMonsters.SHOT, monster, target, shot);
+                }
+                if (moves != null) {
+                    moves.strikes(target);
                 }
             }
         } else if (rooted > 0) {

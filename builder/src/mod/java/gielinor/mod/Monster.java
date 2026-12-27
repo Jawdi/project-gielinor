@@ -46,8 +46,7 @@ public final class Monster extends IsoAnimal {
     /** A blow that lands does anything up to its worst, as in the original game, and may do more than bruise. */
     @Override
     public float calcDamage() {
-        mind().struck();
-        return Rand.Next(0F, adef.baseDmg);
+        return Rand.Next(0F, adef.baseDmg) * mind().struck();
     }
 
     /** Keeps it where it is for some seconds, while somebody's at it with shears. */

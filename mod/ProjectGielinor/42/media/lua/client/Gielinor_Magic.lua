@@ -11,9 +11,11 @@ local API = GielinorMagic
 local REACH, SPEED, PAUSE = 13, 15, 1500
 -- How long into the swing a spell leaves the staff, and how long its flash lasts.
 local WINDUP, FLASH = 280, 260
-local COLOURS = {air = {0.85, 0.95, 1}, water = {0.25, 0.5, 1}, earth = {0.45, 0.7, 0.25}, fire = {1, 0.45, 0.1}, undead = {1, 1, 0.6}, root = {0.3, 0.9, 0.4}, magic = {0.75, 0.35, 1}, arrow = {0.95, 0.9, 0.75}, breath = {1, 0.4, 0.05}, travel = {0.6, 0.4, 1}, gold = {1, 0.8, 0.2}}
+-- How wide a square of the ground is drawn, in pixels.
+local SQUARE = 128
+local COLOURS = {air = {0.85, 0.95, 1}, water = {0.25, 0.5, 1}, earth = {0.45, 0.7, 0.25}, fire = {1, 0.45, 0.1}, undead = {1, 1, 0.6}, root = {0.3, 0.9, 0.4}, magic = {0.75, 0.35, 1}, arrow = {0.95, 0.9, 0.75}, breath = {1, 0.4, 0.05}, venom = {0.4, 0.85, 0.1}, travel = {0.6, 0.4, 1}, gold = {1, 0.8, 0.2}}
 local LANDS = {air = "BaseballBatHit", water = "GetWaterFromLake", earth = "StoneHit", fire = "FireCrackerSingleExplode", undead = "FireCrackerSingleExplode", root = "BreakObject"}
-local flying, flashes, ready = {}, {}, {}
+local flying, flashes, marks, ready = {}, {}, {}, {}
 
 function API.chosen(character)
     local id = character:getModData().GielinorSpell
@@ -67,6 +69,12 @@ function API.show(from, target, kind)
     flying[#flying + 1] = {caster = from, target = target, shown = kind, size = size, leaves = getTimestampMs() + WINDUP, colour = COLOURS[kind], trail = {}}
 end
 
+-- Where something a boss brings down is about to fall, for whoever's there to get out of.
+function API.mark(x, y, z, reach, seconds, kind)
+    local now = getTimestampMs()
+    marks[#marks + 1] = {x = x, y = y, z = z, reach = reach, kind = kind, colour = COLOURS[kind], begins = now, falls = now + seconds * 1000}
+end
+
 local function land(bolt)
     if bolt.shown then
         if bolt.shown ~= "arrow" then API.flash(bolt.target:getX(), bolt.target:getY(), bolt.target:getZ(), bolt.shown) end
@@ -94,7 +102,19 @@ local function fly()
             table.remove(flashes, i)
         end
     end
-    if isGamePaused() then return end
+    if isGamePaused() then
+        for _, mark in ipairs(marks) do mark.falls = mark.falls + passed end
+        return
+    end
+    for i = #marks, 1, -1 do
+        local mark = marks[i]
+        if now >= mark.falls then
+            table.remove(marks, i)
+            API.flash(mark.x, mark.y, mark.z, mark.kind, 6)
+            local sound, square = LANDS[mark.kind], getCell():getGridSquare(mark.x, mark.y, mark.z)
+            if sound and square then square:playSound(sound) end
+        end
+    end
     for i = #flying, 1, -1 do
         local bolt = flying[i]
         if now >= bolt.leaves then
@@ -126,7 +146,17 @@ local function spot(self, x, y, z, size, c, alpha)
     local across = size / getCore():getZoom(player)
     self:drawTextureScaled(API.glow, isoToScreenX(player, x, y, z) - across / 2, isoToScreenY(player, x, y, z) - across / 2, across, across, alpha, c[1], c[2], c[3])
 end
+-- A patch on the ground as wide as what's to fall there, brighter as it comes.
+local function patch(self, mark)
+    local player, done = 0, math.min(1, (getTimestampMs() - mark.begins) / (mark.falls - mark.begins))
+    local across = mark.reach * SQUARE * 1.6 / getCore():getZoom(player)
+    local x, y = isoToScreenX(player, mark.x, mark.y, mark.z), isoToScreenY(player, mark.x, mark.y, mark.z)
+    self:drawTextureScaled(API.glow, x - across / 2, y - across / 4, across, across / 2, 0.35 + 0.5 * done, mark.colour[1], mark.colour[2], mark.colour[3])
+    across = across * done
+    self:drawTextureScaled(API.glow, x - across / 2, y - across / 4, across, across / 2, 0.8, 1, 1, 0.9)
+end
 function Glow:render()
+    for _, mark in ipairs(marks) do patch(self, mark) end
     for _, bolt in ipairs(flying) do
         if bolt.x then
             local size = bolt.size or 1

@@ -10,6 +10,8 @@ require "Gielinor_Magic"
 
 LuaEventManager.AddEvent("OnGielinorShot")
 Events.OnGielinorShot.Add(GielinorMagic.show)
+LuaEventManager.AddEvent("OnGielinorMark")
+Events.OnGielinorMark.Add(GielinorMagic.mark)
 
 -- How long a body lies there, in milliseconds.
 local BODY = 25000

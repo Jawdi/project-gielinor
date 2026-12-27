@@ -114,7 +114,7 @@ public final class Main {
             List<Built> built = build(items, scripts.items(), out.toPath().resolve("item-report.txt"));
             NpcManager npcs = new NpcManager(store);
             npcs.load();
-            writePack(out.toPath(), built, icons, itemModels, npcs, scripts, zomboid);
+            writePack(out.toPath(), built, icons, itemModels, store, npcs, scripts, zomboid);
             PlaceNames.write(store, Files.createDirectories(out.toPath().resolve("common/media")));
         }
             // Zomboid finds a mod's maps in its common folder (and only looks in
@@ -314,7 +314,7 @@ public final class Main {
     }
 
     /** Writes the pack in Build 42's layout: `42/mod.info`, `42/media`, and a `common` folder. */
-    private static void writePack(Path out, List<Built> built, IconRenderer icons, ItemModels itemModels, NpcManager npcs,
+    private static void writePack(Path out, List<Built> built, IconRenderer icons, ItemModels itemModels, Store store, NpcManager npcs,
             ZomboidItems.Scripts scripts, File zomboid) throws IOException {
         Path b42 = out.resolve("42");
         Path media = b42.resolve("media");
@@ -423,6 +423,8 @@ public final class Main {
         Files.writeString(media.resolve("scripts/gielinor_items.txt"), script, StandardCharsets.UTF_8);
         Files.writeString(media.resolve("lua/shared/Translate/EN/ItemName.json"), names, StandardCharsets.UTF_8);
         Files.writeString(media.resolve("lua/shared/Gielinor_Loot.lua"), lootList(kept), StandardCharsets.UTF_8);
+        step("Monsters");
+        Monsters.write(store, npcs, itemModels, media);
 
         System.out.println("wrote " + kept.size() + " items (" + (built.size() - kept.size()) + " without an icon left out), " + modelCount + " weapon models, " + groundCount + " ground models, " + wornCount + " wearables");
         counts.forEach((role, n) -> System.out.println("  " + role.name().toLowerCase() + ": " + n));

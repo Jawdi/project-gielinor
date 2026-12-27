@@ -1,0 +1,382 @@
+key	npc	name	attack	defend	death	stand	walk
+aberrant_spectre_5	5	Aberrant spectre	1507	1509	1508	-1	-1
+aberrant_spectre_6	6	Aberrant spectre	1507	1509	1508	-1	-1
+aberrant_spectre_7	7	Aberrant spectre	1507	1509	1508	-1	-1
+nechryael_8	8	Nechryael	1528	1531	1530	-1	-1
+nechryael_11	11	Nechryael	1528	1531	1530	-1	-1
+skeleton_77	77	Skeleton	5485	5489	5491	-1	-1
+skeleton_82	82	Skeleton	5499	5501	5503	-1	-1
+skeleton_mage_84	84	Skeleton Mage	5487	5489	5491	-1	-1
+ghost_85	85	Ghost	5540	5541	5542	-1	-1
+rock_crab_100	100	Rock Crab	1312	1313	1314	-1	-1
+rock_crab_102	102	Rock Crab	1312	1313	1314	-1	-1
+hellhound_104	104	Hellhound	6562	6566	6576	-1	-1
+hellhound_105	105	Hellhound	6562	6566	6576	-1	-1
+wolf_106	106	Wolf	6568	6569	6567	-1	-1
+white_wolf_107	107	White wolf	6568	6569	6567	-1	-1
+white_wolf_108	108	White wolf	6568	6569	6567	-1	-1
+big_wolf_109	109	Big Wolf	6568	6569	6567	-1	-1
+wild_dog_112	112	Wild dog	6562	6566	6576	-1	-1
+king_black_dragon_239	239	King Black Dragon	80	89	92	-1	-1
+baby_blue_dragon_241	241	Baby blue dragon	25	26	28	-1	-1
+baby_blue_dragon_242	242	Baby blue dragon	25	26	28	-1	-1
+baby_blue_dragon_243	243	Baby blue dragon	25	26	28	-1	-1
+baby_red_dragon_244	244	Baby red dragon	25	26	28	-1	-1
+baby_red_dragon_245	245	Baby red dragon	25	26	28	-1	-1
+baby_red_dragon_246	246	Baby red dragon	25	26	28	-1	-1
+red_dragon_248	248	Red dragon	80	89	92	-1	-1
+red_dragon_249	249	Red dragon	80	89	92	-1	-1
+red_dragon_251	251	Red dragon	80	89	92	-1	-1
+black_dragon_257	257	Black dragon	80	89	92	-1	-1
+black_dragon_258	258	Black dragon	80	89	92	-1	-1
+black_dragon_259	259	Black dragon	80	89	92	-1	-1
+green_dragon_260	260	Green dragon	80	89	92	-1	-1
+blue_dragon_267	267	Blue dragon	91	89	92	-1	-1
+bronze_dragon_270	270	Bronze dragon	80	89	92	-1	-1
+bronze_dragon_271	271	Bronze dragon	80	89	92	-1	-1
+iron_dragon_272	272	Iron dragon	80	89	92	-1	-1
+iron_dragon_273	273	Iron dragon	80	89	92	-1	-1
+steel_dragon_274	274	Steel dragon	80	89	92	-1	-1
+steel_dragon_275	275	Steel dragon	80	89	92	-1	-1
+dwarf_290	290	Dwarf	99	100	102	-1	-1
+chaos_dwarf_291	291	Chaos dwarf	99	100	102	-1	-1
+corporeal_beast_319	319	Corporeal Beast	1683	1677	1676	-1	-1
+cave_crawler_406	406	Cave crawler	227	1504	228	-1	-1
+cave_crawler_408	408	Cave crawler	227	1504	228	-1	-1
+cave_crawler_409	409	Cave crawler	227	1504	228	-1	-1
+kurask_410	410	Kurask	1512	1514	1513	-1	-1
+kurask_411	411	Kurask	1512	1514	1513	-1	-1
+gargoyle_412	412	Gargoyle	1519	1517	1520	-1	-1
+banshee_414	414	Banshee	1523	1521	1524	-1	-1
+abyssal_demon_415	415	Abyssal demon	1537	2309	1538	-1	-1
+abyssal_demon_416	416	Abyssal demon	1537	2309	1538	-1	-1
+basilisk_417	417	Basilisk	1546	1547	1548	-1	-1
+cockatrice_419	419	Cockatrice	1562	1560	1563	-1	-1
+rockslug_421	421	Rockslug	1567	1565	1568	-1	-1
+rockslug_422	422	Rockslug	1567	1565	1568	-1	-1
+dust_devil_423	423	Dust devil	1557	1555	1558	-1	-1
+turoth_427	427	Turoth	1595	1596	1597	-1	-1
+turoth_428	428	Turoth	1595	1596	1597	-1	-1
+turoth_430	430	Turoth	1595	1596	1597	-1	-1
+pyrefiend_433	433	Pyrefiend	1582	1581	1580	-1	-1
+pyrefiend_434	434	Pyrefiend	1582	1581	1580	-1	-1
+pyrefiend_436	436	Pyrefiend	1582	1581	1580	-1	-1
+jelly_440	440	Jelly	1586	1585	1587	-1	-1
+jelly_441	441	Jelly	1586	1585	1587	-1	-1
+jelly_442	442	Jelly	1586	1585	1587	-1	-1
+infernal_mage_444	444	Infernal Mage	1162	420	836	-1	-1
+infernal_mage_445	445	Infernal Mage	1162	420	836	-1	-1
+infernal_mage_446	446	Infernal Mage	1162	420	836	-1	-1
+crawling_hand_448	448	Crawling Hand	1592	1591	1590	-1	-1
+crawling_hand_453	453	Crawling Hand	1592	1591	1590	-1	-1
+crawling_hand_454	454	Crawling Hand	1592	1591	1590	-1	-1
+desert_lizard_459	459	Desert Lizard	2776	2777	2778	-1	-1
+desert_lizard_460	460	Desert Lizard	2776	2777	2778	-1	-1
+desert_lizard_461	461	Desert Lizard	2776	2777	2778	-1	-1
+harpie_bug_swarm_464	464	Harpie Bug Swarm	3112	3108	3111	-1	-1
+skeletal_wyvern_467	467	Skeletal Wyvern	2986	2983	2987	-1	-1
+giant_frog_477	477	Giant frog	1793	1794	1795	-1	-1
+big_frog_478	478	Big frog	1793	1794	1795	-1	-1
+cave_slime_480	480	Cave slime	1789	1791	1792	-1	-1
+cave_bug_481	481	Cave bug	6079	6080	6081	-1	-1
+bloodveld_486	486	Bloodveld	1552	1550	1553	-1	-1
+bloodveld_487	487	Bloodveld	1552	1550	1553	-1	-1
+whirlpool_493	493	Whirlpool	3992	3990	3993	-1	-1
+kraken_494	494	Kraken	3992	3990	3993	-1	-1
+smoke_devil_498	498	Smoke devil	3847	3848	3849	-1	-1
+thermonuclear_smoke_devil_499	499	Thermonuclear smoke devil	3847	3848	3849	-1	-1
+zygomite_537	537	Zygomite	3326	3325	3327	-1	-1
+mummy_720	720	Mummy	5549	5557	5555	-1	-1
+mummy_722	722	Mummy	5549	5557	5555	-1	-1
+wormbrain_820	820	Wormbrain	6184	6183	6182	-1	-1
+rock_925	925	Rock	284	285	287	-1	-1
+stick_926	926	Stick	284	285	287	-1	-1
+pee_hat_927	927	Pee Hat	284	285	287	-1	-1
+kraka_928	928	Kraka	284	285	287	-1	-1
+thrower_troll_933	933	Thrower Troll	284	285	287	-1	-1
+thrower_troll_934	934	Thrower Troll	284	285	287	-1	-1
+thrower_troll_935	935	Thrower Troll	284	285	287	-1	-1
+mountain_troll_936	936	Mountain troll	284	285	287	-1	-1
+mountain_troll_941	941	Mountain troll	284	285	287	-1	-1
+mountain_troll_942	942	Mountain troll	284	285	287	-1	-1
+kalphite_worker_955	955	Kalphite Worker	6223	6227	6228	-1	-1
+kalphite_soldier_957	957	Kalphite Soldier	6223	6227	6228	-1	-1
+kalphite_guardian_959	959	Kalphite Guardian	6223	6227	6228	-1	-1
+kalphite_guardian_962	962	Kalphite Guardian	6223	6227	6228	-1	-1
+kalphite_queen_963	963	Kalphite Queen	6241	6227	6242	-1	-1
+monkey_1038	1038	Monkey	220	222	223	-1	-1
+albino_bat_1039	1039	Albino bat	4915	4916	4917	-1	-1
+cave_horror_1047	1047	Cave horror	4234	4235	4233	-1	-1
+cave_horror_1048	1048	Cave horror	4234	4235	4233	-1	-1
+cave_horror_1051	1051	Cave horror	4234	4235	4233	-1	-1
+chicken_1173	1173	Chicken	5387	5388	5389	-1	-1
+chicken_1174	1174	Chicken	5387	5388	5389	-1	-1
+ram_1262	1262	Ram	5341	5340	5343	-1	-1
+ram_1263	1263	Ram	5341	5340	5343	-1	-1
+ram_1265	1265	Ram	5341	5340	5343	-1	-1
+experiment_1273	1273	Experiment	1626	1627	1628	-1	-1
+experiment_1274	1274	Experiment	1616	1617	1618	-1	-1
+experiment_1275	1275	Experiment	1612	1613	1611	-1	-1
+seagull_1338	1338	Seagull	6818	6818	3468	-1	-1
+seagull_1339	1339	Seagull	6818	6818	3468	-1	-1
+fire_elemental_1365	1365	Fire elemental	1029	1030	1031	-1	-1
+dwarf_1407	1407	Dwarf	99	100	102	-1	-1
+dwarf_1408	1408	Dwarf	99	100	102	-1	-1
+jungle_demon_1443	1443	Jungle Demon	64	65	67	-1	-1
+mugger_1461	1461	Mugger	422	404	2304	-1	-1
+skeleton_brute_1538	1538	Skeleton brute	422	424	836	-1	-1
+skeleton_warlord_1539	1539	Skeleton warlord	422	424	836	-1	-1
+skeleton_heavy_1540	1540	Skeleton heavy	422	424	836	-1	-1
+skeleton_thug_1541	1541	Skeleton thug	422	404	2304	-1	-1
+gargoyle_1543	1543	Gargoyle	1519	1517	1520	-1	-1
+ahrim_the_blighted_1672	1672	Ahrim the Blighted	727	420	4167	-1	-1
+dharok_the_wretched_1673	1673	Dharok the Wretched	2067	2079	4167	-1	-1
+guthan_the_infested_1674	1674	Guthan the Infested	2080	2079	4167	-1	-1
+karil_the_tainted_1675	1675	Karil the Tainted	2075	424	4167	-1	-1
+torag_the_corrupted_1676	1676	Torag the Corrupted	2068	2063	4167	-1	-1
+verac_the_defiled_1677	1677	Verac the Defiled	2062	2063	4167	-1	-1
+goat_1792	1792	Goat	250	252	253	-1	-1
+billy_goat_1794	1794	Billy Goat	250	252	253	-1	-1
+goat_1795	1795	Goat	250	252	253	-1	-1
+goat_1796	1796	Goat	250	252	253	-1	-1
+billy_goat_1797	1797	Billy Goat	250	252	253	-1	-1
+duck_1838	1838	Duck	6818	6818	3468	-1	-1
+duck_1839	1839	Duck	6818	6818	3468	-1	-1
+baby_black_dragon_1872	1872	Baby black dragon	25	26	28	-1	-1
+ice_troll_runt_1874	1874	Ice troll runt	284	285	287	-1	-1
+duckling_2001	2001	Duckling	6818	6818	3468	-1	-1
+lesser_demon_2006	2006	Lesser demon	64	65	67	-1	-1
+lesser_demon_2007	2007	Lesser demon	64	65	67	-1	-1
+greater_demon_2026	2026	Greater demon	64	65	67	-1	-1
+greater_demon_2028	2028	Greater demon	64	65	67	-1	-1
+zulrah_2042	2042	Zulrah	5069	5070	5072	-1	-1
+black_demon_2048	2048	Black demon	64	65	67	-1	-1
+black_demon_2049	2049	Black demon	64	65	67	-1	-1
+black_demon_2050	2050	Black demon	64	65	67	-1	-1
+chaos_elemental_2054	2054	Chaos Elemental	3146	3145	3147	-1	-1
+penguin_2063	2063	Penguin	5693	5694	5692	-1	-1
+terrorbird_2064	2064	Terrorbird	1010	1012	1013	-1	-1
+terrorbird_2065	2065	Terrorbird	1010	1012	1013	-1	-1
+terrorbird_2066	2066	Terrorbird	1010	1012	1013	-1	-1
+mounted_terrorbird_gnome_2067	2067	Mounted terrorbird gnome	6790	6792	6791	-1	-1
+fire_giant_2075	2075	Fire giant	4666	4665	4668	-1	-1
+fire_giant_2078	2078	Fire giant	4666	4665	4668	-1	-1
+fire_giant_2079	2079	Fire giant	4666	4665	4668	-1	-1
+ice_giant_2087	2087	Ice giant	4672	4671	4673	-1	-1
+ice_giant_2088	2088	Ice giant	4672	4671	4673	-1	-1
+moss_giant_2090	2090	Moss giant	4658	4657	4659	-1	-1
+moss_giant_2091	2091	Moss giant	4658	4657	4659	-1	-1
+moss_giant_2092	2092	Moss giant	4658	4657	4659	-1	-1
+jogre_2094	2094	Jogre	128	129	131	-1	-1
+hill_giant_2100	2100	Hill Giant	4652	4651	4653	-1	-1
+hill_giant_2101	2101	Hill Giant	4652	4651	4653	-1	-1
+hill_giant_2103	2103	Hill Giant	4652	4651	4653	-1	-1
+cyclops_2137	2137	Cyclops	4652	4651	4653	-1	-1
+undead_druid_2145	2145	Undead Druid	1793	1794	1795	-1	-1
+tzhaar_mej_2156	2156	TzHaar-Mej	2611	2605	2607	-1	-1
+tzhaar_mej_2157	2157	TzHaar-Mej	2611	2605	2607	-1	-1
+tzhaar_mej_2160	2160	TzHaar-Mej	2611	2605	2607	-1	-1
+tzhaar_hur_2166	2166	TzHaar-Hur	2612	2605	2607	-1	-1
+tzhaar_xil_2168	2168	TzHaar-Xil	2610	2605	2607	-1	-1
+tzhaar_xil_2171	2171	TzHaar-Xil	2610	2605	2607	-1	-1
+tzhaar_xil_2172	2172	TzHaar-Xil	2610	2605	2607	-1	-1
+tzhaar_ket_2178	2178	TzHaar-Ket	2610	2605	2607	-1	-1
+tzhaar_ket_2179	2179	TzHaar-Ket	2610	2605	2607	-1	-1
+commander_zilyana_2205	2205	Commander Zilyana	6967	6969	6968	-1	-1
+spiritual_warrior_2210	2210	Spiritual warrior	386	410	836	-1	-1
+spiritual_ranger_2211	2211	Spiritual ranger	426	424	836	-1	-1
+spiritual_mage_2212	2212	Spiritual mage	811	424	836	-1	-1
+general_graardor_2215	2215	General Graardor	7018	7019	7020	-1	-1
+ogre_2233	2233	Ogre	359	360	361	-1	-1
+jogre_2234	2234	Jogre	2935	2937	2938	-1	-1
+cyclops_2235	2235	Cyclops	4652	4651	4653	-1	-1
+ork_2237	2237	Ork	4320	4322	4321	-1	-1
+ork_2239	2239	Ork	4320	4322	4321	-1	-1
+ork_2240	2240	Ork	4320	4322	4321	-1	-1
+hobgoblin_2241	2241	Hobgoblin	164	165	167	-1	-1
+spiritual_ranger_2242	2242	Spiritual ranger	4320	4322	4321	-1	-1
+spiritual_warrior_2243	2243	Spiritual warrior	4320	4322	4321	-1	-1
+spiritual_mage_2244	2244	Spiritual mage	4320	4322	4321	-1	-1
+giant_rock_crab_2261	2261	Giant Rock Crab	1312	1313	1314	-1	-1
+dagannoth_supreme_2265	2265	Dagannoth Supreme	2855	2852	2856	-1	-1
+dagannoth_prime_2266	2266	Dagannoth Prime	2854	2852	2856	-1	-1
+dagannoth_rex_2267	2267	Dagannoth Rex	2851	2852	2856	-1	-1
+cyclops_2465	2465	Cyclops	4652	4651	4653	-1	-1
+catablepon_2474	2474	Catablepon	4273	4271	4270	-1	-1
+catablepon_2475	2475	Catablepon	4273	4271	4270	-1	-1
+catablepon_2476	2476	Catablepon	4273	4271	4270	-1	-1
+giant_spider_2477	2477	Giant spider	5327	5328	5329	-1	-1
+spider_2478	2478	Spider	6249	6250	6251	-1	-1
+scorpion_2480	2480	Scorpion	6254	6255	6256	-1	-1
+minotaur_2481	2481	Minotaur	4266	4267	4265	-1	-1
+minotaur_2483	2483	Minotaur	4266	4267	4265	-1	-1
+wolf_2490	2490	Wolf	6568	6569	6567	-1	-1
+wolf_2491	2491	Wolf	6568	6569	6567	-1	-1
+rat_2492	2492	Rat	2705	2706	2707	-1	-1
+flesh_crawler_2498	2498	Flesh Crawler	1184	1186	1190	-1	-1
+flesh_crawler_2499	2499	Flesh Crawler	1184	1186	1190	-1	-1
+flesh_crawler_2500	2500	Flesh Crawler	1184	1186	1190	-1	-1
+zombie_2504	2504	Zombie	5578	5579	5580	-1	-1
+zombie_2507	2507	Zombie	1793	1794	1795	-1	-1
+zombie_2508	2508	Zombie	1793	1794	1795	-1	-1
+rat_2513	2513	Rat	2705	2706	2707	-1	-1
+ankou_2515	2515	Ankou	422	424	2304	-1	-1
+ankou_2516	2516	Ankou	422	424	2304	-1	-1
+skeleton_2520	2520	Skeleton	5485	5489	5491	-1	-1
+ghost_2530	2530	Ghost	5540	5541	5542	-1	-1
+ghost_2531	2531	Ghost	5540	5541	5542	-1	-1
+sheep_2691	2691	Sheep	5341	5334	5343	-1	-1
+sheep_2692	2692	Sheep	5341	5334	5343	-1	-1
+sheep_2693	2693	Sheep	5341	5340	5343	-1	-1
+cow_2790	2790	Cow	5849	5850	5851	-1	-1
+cow_2791	2791	Cow	5849	5850	5851	-1	-1
+cow_calf_2792	2792	Cow calf	5849	5850	5851	-1	-1
+cow_2793	2793	Cow	5849	5850	5851	-1	-1
+cow_calf_2794	2794	Cow calf	5849	5850	5851	-1	-1
+cow_calf_2801	2801	Cow calf	5849	5850	5851	-1	-1
+chicken_2805	2805	Chicken	5387	5388	5389	-1	-1
+bat_2827	2827	Bat	4915	4916	4917	-1	-1
+giant_bat_2834	2834	Giant bat	4915	4916	4917	-1	-1
+unicorn_2837	2837	Unicorn	6376	6375	6377	-1	-1
+grizzly_bear_2838	2838	Grizzly bear	4925	4927	4929	-1	-1
+black_bear_2839	2839	Black bear	4925	4927	4929	-1	-1
+earth_warrior_2840	2840	Earth warrior	422	424	836	-1	-1
+ice_warrior_2841	2841	Ice warrior	391	389	843	-1	-1
+magic_axe_2844	2844	Magic axe	185	186	188	-1	-1
+snake_2845	2845	Snake	275	276	278	-1	-1
+monkey_2848	2848	Monkey	220	222	223	-1	-1
+black_unicorn_2849	2849	Black unicorn	220	6375	223	-1	-1
+rat_2854	2854	Rat	2705	2706	2707	-1	-1
+giant_rat_2856	2856	Giant rat	4933	4934	4935	-1	-1
+giant_rat_2863	2863	Giant rat	4933	4934	4935	-1	-1
+giant_rat_2864	2864	Giant rat	4933	4934	4935	-1	-1
+chinchompa_2910	2910	Chinchompa	5185	5182	5184	-1	-1
+carnivorous_chinchompa_2911	2911	Carnivorous chinchompa	5185	5182	5184	-1	-1
+black_chinchompa_2912	2912	Black chinchompa	5185	5182	5184	-1	-1
+waterfiend_2916	2916	Waterfiend	1582	1581	1580	-1	-1
+waterfiend_2917	2917	Waterfiend	1582	1581	1580	-1	-1
+brutal_green_dragon_2918	2918	Brutal green dragon	80	89	92	-1	-1
+mithril_dragon_2919	2919	Mithril dragon	80	89	92	-1	-1
+shadow_spider_3016	3016	Shadow spider	5327	5328	5329	-1	-1
+giant_spider_3017	3017	Giant spider	5327	5328	5329	-1	-1
+giant_spider_3018	3018	Giant spider	5327	5328	5329	-1	-1
+spider_3019	3019	Spider	6249	6250	6251	-1	-1
+deadly_red_spider_3021	3021	Deadly red spider	5319	5320	5321	-1	-1
+ice_spider_3022	3022	Ice spider	5327	5328	5329	-1	-1
+poison_spider_3023	3023	Poison spider	5327	5328	5329	-1	-1
+scorpion_3024	3024	Scorpion	6254	6255	6256	-1	-1
+poison_scorpion_3025	3025	Poison Scorpion	6254	6255	6256	-1	-1
+pit_scorpion_3026	3026	Pit Scorpion	6254	6255	6256	-1	-1
+king_scorpion_3027	3027	King Scorpion	6254	6255	6256	-1	-1
+goblin_3029	3029	Goblin	6184	6183	6182	-1	-1
+goblin_3031	3031	Goblin	6184	6183	6182	-1	-1
+goblin_3033	3033	Goblin	6184	6183	6182	-1	-1
+hobgoblin_3049	3049	Hobgoblin	164	165	167	-1	-1
+hobgoblin_3050	3050	Hobgoblin	164	165	167	-1	-1
+yt_mejkot_3123	3123	Yt-MejKot	2637	2635	2638	-1	-1
+ket_zek_3125	3125	Ket-Zek	2644	2645	2646	-1	-1
+tztok_jad_3127	3127	TzTok-Jad	2655	2653	2654	-1	-1
+k_ril_tsutsaroth_3129	3129	K'ril Tsutsaroth	6948	6947	6949	-1	-1
+imp_3134	3134	Imp	169	170	172	-1	-1
+werewolf_3135	3135	Werewolf	6536	6538	6537	-1	-1
+werewolf_3136	3136	Werewolf	6536	6538	6537	-1	-1
+bloodveld_3138	3138	Bloodveld	1552	1550	1553	-1	-1
+icefiend_3140	3140	Icefiend	1582	1581	1580	-1	-1
+gorak_3141	3141	Gorak	4300	4301	4302	-1	-1
+spiritual_warrior_3159	3159	Spiritual warrior	401	1156	836	-1	-1
+spiritual_ranger_3160	3160	Spiritual ranger	426	424	836	-1	-1
+spiritual_mage_3161	3161	Spiritual mage	4320	4322	4321	-1	-1
+kree_arra_3162	3162	Kree'arra	6981	6980	6979	-1	-1
+aviansie_3177	3177	Aviansie	6956	6955	6959	-1	-1
+aviansie_3180	3180	Aviansie	6956	6955	6959	-1	-1
+aviansie_3183	3183	Aviansie	6956	6955	6959	-1	-1
+dagannoth_3185	3185	Dagannoth	1341	1340	1342	-1	-1
+rabbit_3421	3421	Rabbit	6090	6091	6092	-1	-1
+rabbit_3422	3422	Rabbit	6090	6091	6092	-1	-1
+count_draynor_3481	3481	Count Draynor	422	424	836	-1	-1
+vampyre_juvenile_3692	3692	Vampyre Juvenile	4701	4703	4708	-1	-1
+fox_3901	3901	Fox	6562	6566	6576	-1	-1
+jackal_4185	4185	Jackal	6562	6566	6576	-1	-1
+skeleton_mage_4319	4319	Skeleton Mage	5485	5489	5491	-1	-1
+brine_rat_4501	4501	Brine rat	6117	6116	6115	-1	-1
+icefiend_4813	4813	Icefiend	1582	1581	1580	-1	-1
+gnome_troop_4973	4973	Gnome troop	198	193	197	-1	-1
+gnome_troop_4974	4974	Gnome troop	198	193	197	-1	-1
+chronozon_4987	4987	Chronozon	64	65	67	-1	-1
+imp_5007	5007	Imp	169	170	172	-1	-1
+experiment_no_2_5126	5126	Experiment No.2	6514	6515	6512	-1	-1
+baby_green_dragon_5194	5194	Baby green dragon	25	26	28	-1	-1
+spider_5238	5238	Spider	6249	6250	6251	-1	-1
+bird_5240	5240	Bird	6775	6773	6777	-1	-1
+bird_5241	5241	Bird	6775	6774	6777	-1	-1
+scorpion_5242	5242	Scorpion	6254	6255	6256	-1	-1
+jungle_spider_5243	5243	Jungle spider	5327	5328	5329	-1	-1
+padulah_5263	5263	Padulah	1392	1381	1390	-1	-1
+monkey_archer_5273	5273	Monkey Archer	1392	1381	1390	-1	-1
+monkey_archer_5274	5274	Monkey Archer	1392	1381	1390	-1	-1
+monkey_guard_5275	5275	Monkey Guard	1406	1401	1404	-1	-1
+monkey_guard_5276	5276	Monkey Guard	1406	1401	1404	-1	-1
+angry_barbarian_spirit_5563	5563	Angry barbarian spirit	6726	6728	6727	-1	-1
+enraged_barbarian_spirit_5564	5564	Enraged barbarian spirit	6726	6728	6727	-1	-1
+berserk_barbarian_spirit_5565	5565	Berserk barbarian spirit	6726	6728	6727	-1	-1
+giant_mole_5779	5779	Giant Mole	3312	3311	3310	-1	-1
+yak_5816	5816	Yak	5782	5783	5784	-1	-1
+baby_green_dragon_5872	5872	Baby green dragon	25	26	28	-1	-1
+baby_green_dragon_5873	5873	Baby green dragon	25	26	28	-1	-1
+blue_dragon_5878	5878	Blue dragon	91	89	92	-1	-1
+blue_dragon_5879	5879	Blue dragon	91	89	92	-1	-1
+wallasalki_5938	5938	Wallasalki	2365	2366	2367	-1	-1
+dagannoth_5942	5942	Dagannoth	1343	1340	1342	-1	-1
+spinolyp_5947	5947	Spinolyp	2868	2869	2865	-1	-1
+tortoise_6075	6075	Tortoise	3960	3955	3962	-1	-1
+tortoise_6076	6076	Tortoise	3960	3955	3962	-1	-1
+gnome_child_6077	6077	Gnome child	198	193	197	-1	-1
+gnome_child_6078	6078	Gnome child	198	193	197	-1	-1
+gnome_child_6079	6079	Gnome child	198	193	197	-1	-1
+gnome_guard_6081	6081	Gnome guard	198	193	197	-1	-1
+gnome_guard_6082	6082	Gnome guard	198	193	197	-1	-1
+gnome_woman_6086	6086	Gnome woman	198	193	197	-1	-1
+gnome_woman_6087	6087	Gnome woman	198	193	197	-1	-1
+gnome_6094	6094	Gnome	198	193	197	-1	-1
+gnome_6095	6095	Gnome	198	193	197	-1	-1
+gnome_6096	6096	Gnome	198	193	197	-1	-1
+elvarg_6118	6118	Elvarg	80	89	92	-1	-1
+cave_goblin_6435	6435	Cave goblin	6001	6006	6003	-1	-1
+cave_goblin_6436	6436	Cave goblin	6001	6006	6003	-1	-1
+cave_goblin_6437	6437	Cave goblin	6001	6006	6003	-1	-1
+terror_dog_6473	6473	Terror dog	5625	5621	5627	-1	-1
+lava_dragon_6593	6593	Lava dragon	80	89	92	-1	-1
+ent_6594	6594	Ent	12507	12504	12508	-1	-1
+runite_golem_6600	6600	Runite Golem	153	154	156	-1	-1
+mammoth_6604	6604	Mammoth	304	305	307	-1	-1
+ankou_6608	6608	Ankou	422	424	2304	-1	-1
+callisto_6609	6609	Callisto	4925	4927	4929	4919	4923
+venenatis_6610	6610	Venenatis	5319	5320	5321	-1	-1
+vet_ion_6611	6611	Vet'ion	5499	5508	5503	5505	5497
+scorpia_6615	6615	Scorpia	6254	6255	6256	-1	-1
+scorpia_s_offspring_6616	6616	Scorpia's offspring	6254	6255	6256	-1	-1
+crazy_archaeologist_6618	6618	Crazy archaeologist	3353	425	2304	-1	-1
+chaos_fanatic_6619	6619	Chaos Fanatic	1979	425	2304	-1	-1
+monkey_archer_6813	6813	Monkey Archer	1392	1381	1390	-1	-1
+obor_7416	7416	Obor	7183	4651	4653	-1	-1
+tzhaar_ket_7679	7679	TzHaar-Ket	2609	2605	2607	-1	-1
+tzhaar_hur_7684	7684	TzHaar-Hur	2612	2605	2607	-1	-1
+tzhaar_hur_7686	7686	TzHaar-Hur	2612	2605	2607	-1	-1
+lesser_demon_7866	7866	Lesser demon	64	65	67	-1	-1
+green_dragon_7869	7869	Green dragon	80	89	92	-1	-1
+green_dragon_7870	7870	Green dragon	80	89	92	-1	-1
+greater_demon_7873	7873	Greater demon	64	65	67	-1	-1
+hellhound_7877	7877	Hellhound	6581	6578	6576	-1	-1
+ice_giant_7880	7880	Ice giant	4672	4671	4673	-1	-1
+revenant_imp_7881	7881	Revenant imp	169	170	172	-1	-1
+revenant_goblin_7931	7931	Revenant goblin	6184	6183	6182	-1	-1
+revenant_pyrefiend_7932	7932	Revenant pyrefiend	1582	1581	1580	-1	-1
+revenant_cyclops_7934	7934	Revenant cyclops	4652	4651	4653	-1	-1
+revenant_hellhound_7935	7935	Revenant hellhound	6562	6566	6576	-1	-1
+revenant_demon_7936	7936	Revenant demon	64	65	67	-1	-1
+revenant_ork_7937	7937	Revenant ork	4320	4322	4321	-1	-1
+revenant_dark_beast_7938	7938	Revenant dark beast	2731	2732	2733	-1	-1
+revenant_knight_7939	7939	Revenant knight	386	424	836	-1	-1
+revenant_dragon_7940	7940	Revenant dragon	80	89	92	-1	-1
+vorkath_8061	8061	Vorkath	7951	7948	7949	-1	-1
+bryophyta_8195	8195	Bryophyta	4658	4657	4659	-1	-1

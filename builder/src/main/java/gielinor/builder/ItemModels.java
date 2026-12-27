@@ -129,6 +129,16 @@ final class ItemModels {
         return true;
     }
 
+    /** Whether Zomboid's meshes are wound with normals facing out. */
+    boolean outward() {
+        return outward;
+    }
+
+    /** A creature's mesh in its own colours. */
+    Mesh creature(int[] models, short[] recolorFind, short[] recolorReplace) throws IOException {
+        return merged(models, null, recolorFind, recolorReplace);
+    }
+
     /** How tall the body made of these identity kits stands, in game units. */
     double kitCrown(java.util.List<Integer> kits) throws IOException {
         java.util.List<Integer> models = new java.util.ArrayList<>();

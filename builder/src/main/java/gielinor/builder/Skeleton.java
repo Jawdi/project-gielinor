@@ -36,6 +36,13 @@ final class Skeleton {
     /** Each frame's parent frame, from the frame hierarchy. */
     final Map<String, String> parents = new LinkedHashMap<>();
 
+    /** A skeleton that isn't one of Zomboid's: its frames' text, and each bone's offset. */
+    static Skeleton of(String header, Map<String, double[]> offsets) {
+        var skeleton = new Skeleton(header, new Mesh());
+        skeleton.offsets.putAll(offsets);
+        return skeleton;
+    }
+
     private Skeleton(String header, Mesh body) {
         this.header = header;
         this.bodyVertices = body.vertices;

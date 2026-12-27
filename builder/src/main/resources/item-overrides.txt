@@ -45,3 +45,22 @@ keep: Empty sack
 keep: Jute fibre
 keep: Barley
 keep: Vial
+
+# What monsters are known for leaving behind.
+keep: Dragon bones
+keep: Babydragon bones
+keep: Lava dragon bones
+keep: Wyvern bones
+keep: Dagannoth bones
+keep: Wolf bones
+keep: Bat bones
+keep: Vile ashes
+keep: Fiendish ashes
+keep: Malicious ashes
+keep: Abyssal ashes
+keep: Infernal ashes
+keep: Limpwurt root
+keep: Green dragonhide
+keep: Blue dragonhide
+keep: Red dragonhide
+keep: Black dragonhide

@@ -20,6 +20,8 @@ import net.runelite.cache.definitions.ObjectDefinition;
  *     (mode plain: the material object's wall; self: the source's own masonry with
  *     its glass infilled; open: the source's own open frame)</li>
  * <li>eave|source|roof|roofType|turn|height|dx|dy|dz</li>
+ * <li>hung|, capped| or hung|capped| before a scene, wall or opening recipe: the
+ *     same piece fitted to native storeys (see Fit)</li>
  * <li>terrain|underlay|overlay|shape|rotation|qx|qy|upper</li>
  * <li>carrier (a clear frame with one barely visible pixel, for collision only)</li>
  * <li>empty (a fully clear frame: sheet padding)</li>
@@ -43,6 +45,9 @@ final class ArtRecipes {
 
     /** A placed scene mesh: turn after diagonal-attachment adjustment, footprint and mirroring. */
     record SceneMesh(Mesh mesh, int turn, int width, int depth, boolean mirror, FountainWater.Pool pool) {
+        SceneMesh fitted(Fit fit) {
+            return new SceneMesh(ArtRecipes.fitted(mesh, 0, fit), turn, width, depth, mirror, pool);
+        }
     }
 
     /** Which part of a scene object a sprite comes from: all of it, or a tree's trunk or canopy. */
@@ -80,6 +85,70 @@ final class ArtRecipes {
         return new SceneMesh(mesh, turn, width, depth, mirror, pool);
     }
 
+    // ---- fitting art to whole storeys ----
+
+    /** How far below a storey (pixels, of 192 a storey) art still belongs to it: about a floor's thickness. */
+    static final double HANG = 32;
+
+    /**
+     * How an object's art is fitted to native storeys, which are 192 pixels
+     * each. `hung` is the storey above ground whose sprites also show what
+     * hangs just below it (0 for none): upper walls, beams and floor edges
+     * reach a little under their floor, and cut at the floor that strip was
+     * stored on the storey underneath, where the game never hides it from a
+     * player standing in the room. `cap` is the storey whose floor the art
+     * stops at (0 for none): the source's storeys are often taller, and walls
+     * that reach a higher ceiling stuck through the native floor above.
+     */
+    record Fit(int hung, int cap) {
+        static final Fit NONE = new Fit(0, 0);
+    }
+
+    /**
+     * The fit of a mesh lowered by some source units (0 for a placed one).
+     * Art hangs only from storeys up to `plane`, the object's own.
+     */
+    static Fit fit(Mesh mesh, double lowered, int plane, boolean capped) {
+        double lowest = Double.POSITIVE_INFINITY;
+        for (var face : mesh.faces) for (int i : face) lowest = Math.min(lowest, -(mesh.vertices.get(i)[1] + lowered) * 192 / 240);
+        if (lowest == Double.POSITIVE_INFINITY) return Fit.NONE;
+        int storey = (int) Math.ceil(lowest / 192);
+        double hang = storey * 192 - lowest;
+        return new Fit(storey > 0 && storey <= plane && hang > 1e-6 && hang <= HANG ? storey : 0,
+            capped ? Math.max(0, (int) Math.round(lowest / 192)) + 1 : 0);
+    }
+
+    /** The fit of a wall's mesh before wallPieces places it at a height. */
+    static Fit fit(Mesh wall, ObjectDefinition def, double height, int plane, boolean capped) {
+        return fit(wall, lowered(def, height), plane, capped);
+    }
+
+    static double lowered(ObjectDefinition def, double height) {
+        return SourcePlacement.signed16(def.getOffsetHeight()) + height;
+    }
+
+    /** A mesh ready to draw with a fit. */
+    static Mesh fitted(Mesh mesh, double lowered, Fit fit) {
+        if (fit.cap() > 0) mesh = WorldArt.heightLayer(mesh, fit.cap() * 192 + lowered * 192 / 240, false);
+        mesh.hungStorey = fit.hung();
+        return mesh;
+    }
+
+    private static final String HUNG = "hung|";
+    private static final String CAPPED = "capped|";
+
+    /** Marks the recipe of a piece its object's fit changes; the object's other pieces are drawn as ever. */
+    static String fitted(String recipe, Fit fit, int dz) {
+        if (fit.cap() > 0 && dz == fit.cap() - 1) recipe = CAPPED + recipe;
+        return fit.hung() > 0 && dz == fit.hung() ? HUNG + recipe : recipe;
+    }
+
+    /** A piece recipe without the marks of its fit. */
+    private static String unfitted(String recipe) {
+        if (recipe.startsWith(HUNG)) recipe = recipe.substring(HUNG.length());
+        return recipe.startsWith(CAPPED) ? recipe.substring(CAPPED.length()) : recipe;
+    }
+
     /** The drawn pieces of one layer of a placed scene mesh (trees split at sourcePlane*192+72). */
     static List<PrototypeSceneArt.Piece> scenePieces(SceneMesh s, ObjectDefinition def, int type, double height, Layer layer, int sourcePlane)
             throws Exception {
@@ -113,11 +182,12 @@ final class ArtRecipes {
     }
 
     /** A plain wall's pieces: the object's model of this type, squashed, on its edge. */
-    static List<PrototypeWallArt.Piece> plainWall(ModelExporter models, ObjectDefinition def, int type, int turn, double height, boolean mirror)
-            throws Exception {
+    static List<PrototypeWallArt.Piece> plainWall(ModelExporter models, ObjectDefinition def, int type, int turn, double height, boolean mirror,
+            Fit fit) throws Exception {
         Mesh mesh = WorldArt.art(models, def, type);
         squash(mesh);
-        return wallPieces(WorldArt.selectFaces(mesh, f -> true), def, turn, height, mirror, turn);
+        mesh = fitted(WorldArt.selectFaces(mesh, f -> true), lowered(def, height), fit);
+        return wallPieces(mesh, def, turn, height, mirror, turn);
     }
 
     static String wall(int object, int type, int turn, boolean mirror, double height, PrototypeWallArt.Piece piece) {
@@ -127,14 +197,19 @@ final class ArtRecipes {
     /** Material modes of a window or door frame. */
     enum FrameMaterial { PLAIN, SELF, OPEN }
 
-    /** A window or door frame's uncut pieces: the material's wall, optionally facing outward, squashed. */
-    static List<PrototypeWallArt.Piece> framePieces(ModelExporter models, ObjectDefinition source, ObjectDefinition material, FrameMaterial mode,
-            boolean reverseFacade, int turn, double height) throws Exception {
-        Mesh mesh = switch (mode) {
+    /** The wall a window or door frame is cut from. */
+    static Mesh frameMesh(ModelExporter models, ObjectDefinition source, ObjectDefinition material, FrameMaterial mode) throws Exception {
+        return switch (mode) {
             case PLAIN -> WorldArt.art(models, material, 0);
             case SELF -> WorldArt.selfWindowMaterial(WorldArt.art(models, source, 0));
             case OPEN -> WorldArt.art(models, source, 0);
         };
+    }
+
+    /** A window or door frame's uncut pieces: the material's wall, optionally facing outward, squashed. */
+    static List<PrototypeWallArt.Piece> framePieces(ModelExporter models, ObjectDefinition source, ObjectDefinition material, FrameMaterial mode,
+            boolean reverseFacade, int turn, double height, Fit fit) throws Exception {
+        Mesh mesh = fitted(frameMesh(models, source, material, mode), lowered(material, height), fit);
         if (reverseFacade) for (var v : mesh.vertices) v[0] = -112 - v[0];
         squash(mesh);
         return wallPieces(mesh, material, turn, height, false, turn);
@@ -234,7 +309,8 @@ final class ArtRecipes {
      * render. Null for kinds drawn whole.
      */
     static String object(String recipe) {
-        if (!recipe.startsWith("scene|") && !recipe.startsWith("wall|") && !recipe.startsWith("opening|") && !recipe.startsWith("eave|")) return null;
+        String kind = unfitted(recipe);
+        if (!kind.startsWith("scene|") && !kind.startsWith("wall|") && !kind.startsWith("opening|") && !kind.startsWith("eave|")) return null;
         int end = recipe.length();
         for (int i = 0; i < 3; i++) end = recipe.lastIndexOf('|', end - 1);
         return recipe.substring(0, end);
@@ -261,18 +337,25 @@ final class ArtRecipes {
 
     /** Every piece the object of a piece recipe draws (see object), from one render. */
     static List<Piece> pieces(String object, Context c) throws Exception {
-        String[] p = object.split("\\|");
+        // Any storey: the converter only marked the recipe if the storey was within the object's own.
+        int plane = object.startsWith(HUNG) ? Integer.MAX_VALUE : 0;
+        boolean capped = object.contains(CAPPED);
+        String[] p = unfitted(object).split("\\|");
         switch (p[0]) {
             case "scene" -> {
                 var def = c.objects().getObject(Integer.parseInt(p[1]));
                 int type = Integer.parseInt(p[2]);
                 double height = Double.parseDouble(p[5]);
                 var placed = sceneMesh(c.models(), def, type, Integer.parseInt(p[3]), Boolean.parseBoolean(p[4]), height, Integer.parseInt(p[6]));
+                placed = placed.fitted(fit(placed.mesh(), 0, plane, capped));
                 return scenePieces(scenePieces(placed, def, type, height, Layer.valueOf(p[8]), Integer.parseInt(p[7])));
             }
             case "wall" -> {
                 var def = c.objects().getObject(Integer.parseInt(p[1]));
-                return wallPieces(plainWall(c.models(), def, Integer.parseInt(p[2]), Integer.parseInt(p[3]), Double.parseDouble(p[5]), Boolean.parseBoolean(p[4])));
+                int type = Integer.parseInt(p[2]);
+                double height = Double.parseDouble(p[5]);
+                return wallPieces(plainWall(c.models(), def, type, Integer.parseInt(p[3]), height, Boolean.parseBoolean(p[4]),
+                    fit(WorldArt.art(c.models(), def, type), def, height, plane, capped)));
             }
             case "opening" -> {
                 var source = c.objects().getObject(Integer.parseInt(p[1]));
@@ -281,7 +364,10 @@ final class ArtRecipes {
                 boolean window = Boolean.parseBoolean(p[4]);
                 int sourcePlane = Integer.parseInt(p[8]);
                 var cut = new ArrayList<PrototypeWallArt.Piece>();
-                for (var cached : framePieces(c.models(), source, material, FrameMaterial.valueOf(p[3]), Boolean.parseBoolean(p[5]), turn, Double.parseDouble(p[7])))
+                var mode = FrameMaterial.valueOf(p[3]);
+                double height = Double.parseDouble(p[7]);
+                var fit = fit(frameMesh(c.models(), source, material, mode), material, height, plane, capped);
+                for (var cached : framePieces(c.models(), source, material, mode, Boolean.parseBoolean(p[5]), turn, height, fit))
                     cut.add(cutPiece(cached, window, turn, sourcePlane));
                 return wallPieces(cut);
             }

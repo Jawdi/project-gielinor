@@ -92,17 +92,25 @@ final class PrototypeWallArt {
                     hi[k] = Math.max(hi[k], c[k]);
                 }
             }
-            int z0 = level(lo[2]);
-            int z1 = level(hi[2]);
+            int z0 = Math.max(mesh.hungStorey, level(lo[2]));
+            int z1 = Math.max(mesh.hungStorey, level(hi[2]));
             for (int sx = (wallSide == 0 ? 0 : wallSide == 2 ? 2 : 0); sx <= (wallSide == 0 ? 0 : wallSide == 2 ? 2 : 1); sx++) {
                 for (int sy = (wallSide == 1 ? 0 : wallSide == 3 ? 2 : 0); sy <= (wallSide == 1 ? 0 : wallSide == 3 ? 2 : 1); sy++) {
                     for (int sz = z0; sz <= z1; sz++) {
                         // A little past the edges, so neighbouring pieces overlap and show no seam.
                         List<double[]> part = wallSide % 2 == 0 ? corners : clip(corners, 0, sx - SEAM, sx + 1 + SEAM);
                         part = wallSide % 2 == 0 ? clip(part, 1, sy - SEAM, sy + 1 + SEAM) : part;
-                        part = clip(part, 2, sz == 0 ? -1e9 : sz * LEVEL - SEAM * LEVEL, sz == z1 ? 1e9 : (sz + 1) * LEVEL + SEAM * LEVEL);
+                        part = clip(part, 2, sz == 0 ? -1e9 : sz == mesh.hungStorey ? sz * LEVEL : sz * LEVEL - SEAM * LEVEL, sz == z1 ? 1e9 : (sz + 1) * LEVEL + SEAM * LEVEL);
                         if (part.size() >= 3) {
                             pieces.computeIfAbsent(key(sx, sy, sz), k -> new ArrayList<>()).add(new Part(part, f));
+                        }
+                        // What hangs below the storey, drawn apart (PrototypeSceneArt.HANGING_NEARER).
+                        if (sz > 0 && sz == mesh.hungStorey) {
+                            List<double[]> hanging = wallSide % 2 == 0 ? corners : clip(corners, 0, sx - SEAM, sx + 1 + SEAM);
+                            hanging = clip(wallSide % 2 == 0 ? clip(hanging, 1, sy - SEAM, sy + 1 + SEAM) : hanging, 2, -1e9, sz * LEVEL);
+                            if (PrototypeSceneArt.hangs(hanging, sz)) {
+                                pieces.computeIfAbsent(key(sx, sy, sz), k -> new ArrayList<>()).add(new Part(hanging, f));
+                            }
                         }
                     }
                 }
@@ -188,13 +196,14 @@ final class PrototypeWallArt {
                     boolean isSolid = pass == solid;
                     float opacity = isSolid ? 1 : 1 - alpha(mesh, part.face) / 255f;
                     // The part's corners on the sprite; the square's north-west corner is at (64, 192) in it.
+                    double nearer = sz > 0 && sz == mesh.hungStorey && PrototypeSceneArt.hangs(part.corners, sz) ? PrototypeSceneArt.HANGING_NEARER : 0;
                     List<double[]> screen = new ArrayList<>();
                     for (double[] p : part.corners) {
                         double x = p[0] - sx;
                         double y = p[1] - sy;
                         double up = p[2] - sz * LEVEL;
                         screen.add(new double[]{(64 + (x - y) * 64) * SMOOTH, (192 + (x + y) * 32 - up) * SMOOTH,
-                            (x + y) / 4.0 + up / (LEVEL * 2.0)});
+                            (x + y) / 4.0 + up / (LEVEL * 2.0) + nearer});
                     }
                     for (int k = 1; k + 1 < screen.size(); k++) {
                         any |= canvas.fill(new double[][]{screen.get(0), screen.get(k), screen.get(k + 1)}, c, opacity, isSolid);

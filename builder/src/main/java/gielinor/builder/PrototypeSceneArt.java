@@ -92,17 +92,30 @@ final class PrototypeSceneArt {
                     hi[k] = Math.max(hi[k], c[k]);
                 }
             }
-            int z0 = level(lo[2]);
-            int z1 = level(hi[2]);
+            int z0 = Math.max(mesh.hungStorey, level(lo[2]));
+            int z1 = Math.max(mesh.hungStorey, level(hi[2]));
             for (int sx = (int) Math.floor(lo[0]); sx <= (int) Math.floor(hi[0]); sx++) {
                 for (int sy = (int) Math.floor(lo[1]); sy <= (int) Math.floor(hi[1]); sy++) {
                     for (int sz = z0; sz <= z1; sz++) {
                         // A little past the edges, so neighbouring pieces overlap and show no seam.
                         List<double[]> part = clip(corners, 0, sx - SEAM, sx + 1 + SEAM);
                         part = clip(part, 1, sy - SEAM, sy + 1 + SEAM);
-                        part = clip(part, 2, sz == 0 ? -1e9 : sz * LEVEL - SEAM * LEVEL, sz == z1 ? 1e9 : (sz + 1) * LEVEL + SEAM * LEVEL);
+                        part = clip(part, 2, sz == 0 ? -1e9 : sz == mesh.hungStorey ? sz * LEVEL : sz * LEVEL - SEAM * LEVEL, sz == z1 ? 1e9 : (sz + 1) * LEVEL + SEAM * LEVEL);
                         if (part.size() >= 3) {
                             pieces.computeIfAbsent(key(sx, sy, sz), k -> new ArrayList<>()).add(new Part(part, f));
+                        }
+                        // What hangs below the storey, drawn apart; past the foot of its square's
+                        // sprite it goes on the next square towards the viewer.
+                        if (sz > 0 && sz == mesh.hungStorey) {
+                            List<double[]> hanging = clip(clip(corners, 0, sx - SEAM, sx + 1 + SEAM), 1, sy - SEAM, sy + 1 + SEAM);
+                            hanging = clip(hanging, 2, -1e9, sz * LEVEL);
+                            if (hangs(hanging, sz)) {
+                                pieces.computeIfAbsent(key(sx, sy, sz), k -> new ArrayList<>()).add(new Part(hanging, f));
+                            }
+                            List<double[]> past = pastFoot(corners, sx, sy, sz);
+                            if (past.size() >= 3) {
+                                pieces.computeIfAbsent(key(sx + 1, sy + 1, sz), k -> new ArrayList<>()).add(new Part(past, f));
+                            }
                         }
                     }
                 }
@@ -188,6 +201,50 @@ final class PrototypeSceneArt {
         return Math.max(0, (int) Math.floor(up / LEVEL));
     }
 
+    /**
+     * How much nearer (in depth, 1 across a square and a storey) art hanging
+     * below a storey is drawn: it lies on the face of the wall underneath,
+     * whose own depth is rounded from another level.
+     */
+    static final double HANGING_NEARER = 0.01;
+
+    /** Whether a part lies wholly below a storey (and not just on its floor). */
+    static boolean hangs(List<double[]> part, int storey) {
+        boolean below = false;
+        for (double[] p : part) {
+            if (p[2] > storey * LEVEL + 1e-6) {
+                return false;
+            }
+            below |= p[2] < storey * LEVEL - 1e-6;
+        }
+        return below && part.size() >= 3;
+    }
+
+    /** The part of a face in a square that hangs too far below a storey to show in the square's own sprite. */
+    private static List<double[]> pastFoot(List<double[]> corners, int sx, int sy, int storey) {
+        List<double[]> part = clip(clip(corners, 0, sx, sx + 1), 1, sy, sy + 1);
+        List<double[]> out = new ArrayList<>();
+        for (int i = 0; i < part.size(); i++) {
+            double[] a = part.get(i);
+            double[] b = part.get((i + 1) % part.size());
+            double pastA = foot(a, sx, sy, storey);
+            double pastB = foot(b, sx, sy, storey);
+            if (pastA >= 0) {
+                out.add(a);
+            }
+            if (pastA >= 0 != pastB >= 0) {
+                double t = pastA / (pastA - pastB);
+                out.add(new double[]{a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t});
+            }
+        }
+        return out;
+    }
+
+    /** How far below the foot of a square's sprite a point shows (in the pixels of half a square). */
+    private static double foot(double[] p, int sx, int sy, int storey) {
+        return p[0] - sx + p[1] - sy + (storey * LEVEL - p[2]) / 32 - 2;
+    }
+
     private static long key(int x, int y, int z) {
         return ((long) (x + (1 << 20)) << 42) | ((long) (y + (1 << 20)) << 21) | z;
     }
@@ -250,13 +307,14 @@ final class PrototypeSceneArt {
                     boolean isSolid = pass == solid;
                     float opacity = isSolid ? 1 : 1 - alpha(mesh, part.face) / 255f;
                     // The part's corners on the sprite; the square's north-west corner is at (64, 192) in it.
+                    double nearer = sz > 0 && sz == mesh.hungStorey && hangs(part.corners, sz) ? HANGING_NEARER : 0;
                     List<double[]> screen = new ArrayList<>();
                     for (double[] p : part.corners) {
                         double x = p[0] - sx;
                         double y = p[1] - sy;
                         double up = p[2] - sz * LEVEL;
                         screen.add(new double[]{(64 + (x - y) * 64) * SMOOTH, (192 + (x + y) * 32 - up) * SMOOTH,
-                            (x + y) / 4.0 + up / (LEVEL * 2.0)});
+                            (x + y) / 4.0 + up / (LEVEL * 2.0) + nearer});
                     }
                     for (int k = 1; k + 1 < screen.size(); k++) {
                         any |= canvas.fill(new double[][]{screen.get(0), screen.get(k), screen.get(k + 1)}, c, opacity, isSolid);

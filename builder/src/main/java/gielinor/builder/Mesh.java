@@ -37,6 +37,8 @@ final class Mesh {
      * for meshes read from the game's models; empty where nobody needs it.
      */
     final List<Integer> alphas = new ArrayList<>();
+    /** The storey whose sprites also show what hangs just below it (ArtRecipes.Fit); 0 is the ground. */
+    int hungStorey;
     /** Each vertex's texture coordinates, for meshes read with them (Zomboid's body). */
     final List<double[]> uvs = new ArrayList<>();
     /**

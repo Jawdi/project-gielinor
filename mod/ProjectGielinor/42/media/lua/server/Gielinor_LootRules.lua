@@ -8,6 +8,7 @@ require "Items/ProceduralDistributions"
 require "Items/SuburbsDistributions"
 require "Gielinor_Loot"
 require "Gielinor_LootSettings"
+require "Gielinor_Monsters"
 
 -- Where each kind goes: Zomboid's container loot lists.
 local TOOLS = {"GarageTools", "CrateTools", "CrateToolsOld", "BarnTools", "FarmerTools"}
@@ -55,11 +56,14 @@ end
 local function byKind()
     local kinds = {}
     for _, entry in ipairs(GielinorLoot) do
-        local kind = entry[2]
-        kinds[kind] = kinds[kind] or {total = 0, items = {}}
-        local weight = rarity(entry[3])
-        table.insert(kinds[kind].items, {"Gielinor." .. entry[1], weight})
-        kinds[kind].total = kinds[kind].total + weight
+        local kind, item = entry[2], "Gielinor." .. entry[1]
+        -- What only a boss has isn't left lying about.
+        if not GielinorMonsters.uniques[item] then
+            kinds[kind] = kinds[kind] or {total = 0, items = {}}
+            local weight = rarity(entry[3])
+            table.insert(kinds[kind].items, {item, weight})
+            kinds[kind].total = kinds[kind].total + weight
+        end
     end
     return kinds
 end

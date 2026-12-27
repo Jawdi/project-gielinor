@@ -68,10 +68,24 @@ end
 Events.OnGameBoot.Add(apply)
 Events.OnServerStarted.Add(apply)
 
--- One monster's worth of drops: what it always leaves, and what luck adds.
-function GielinorMonsters.drops(kind)
+-- How many of a drop there are here, where each is an item of its own: more than PLENTY are cut down.
+local PLENTY, MOST = 10, 60
+function GielinorMonsters.amount(count)
+    if count <= PLENTY then return count end
+    return math.min(MOST, math.floor(PLENTY + 3 * math.sqrt(count - PLENTY)))
+end
+
+-- What only bosses have, by item type: it's found nowhere else.
+GielinorMonsters.uniques = {}
+for _, kind in pairs(GielinorMonsterKinds) do
+    for _, item in ipairs(kind.uniques or {}) do GielinorMonsters.uniques["Gielinor." .. item] = true end
+end
+
+-- One creature's worth of drops: what it always leaves, and what luck adds. A boss leaves everything that's its alone.
+function GielinorMonsters.drops(kind, tables)
     local found = {}
-    for _, drop in ipairs(GielinorMonsterDrops[kind.drops]) do
+    for _, item in ipairs(kind.uniques or {}) do table.insert(found, {item = "Gielinor." .. item, count = 1}) end
+    for _, drop in ipairs((tables or GielinorMonsterDrops)[kind.drops]) do
         local item, least, most, oneIn = drop[1], drop[2], drop[3], drop[4]
         for _ = 1, drop[5] or 1 do
             if oneIn <= 1 or ZombRandFloat(0, oneIn) < 1 then

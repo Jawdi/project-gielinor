@@ -247,7 +247,8 @@ public final class WorldScripts {
     /**
      * What a zombie needs to be one of Gielinor's folk: 0 for nothing, 1 for
      * a Gielinor outfit, 2 for a body, and now and then 3, to be looked over
-     * for what Zomboid has put on it since.
+     * for what Zomboid has put on it since. Those who are somebody need 4,
+     * their looks, or 5, that looking over.
      */
     @LuaMethod(name = "gielinorZombieNeeds", global = true)
     public static int zombieNeeds(IsoZombie zombie) {
@@ -258,18 +259,21 @@ public final class WorldScripts {
         if (outfit == null || !outfit.startsWith("Gielinor")) {
             return 1;
         }
+        boolean person = outfit.equals(WorldPeople.OUTFIT);
         ItemVisuals body = zombie.getHumanVisual().getBodyVisuals();
         for (int i = 0; i < body.size(); i++) {
             String type = body.get(i).getItemType();
-            if (type != null && type.startsWith(BODY)) {
-                return Rand.Next(30) == 0 ? 3 : 0;
+            if (type != null && type.startsWith(person ? PERSON : BODY)) {
+                return Rand.Next(30) > 0 ? 0 : person ? 5 : 3;
             }
         }
-        return 2;
+        return person ? 4 : 2;
     }
 
     /** As BODY_PREFIX in Gielinor_Body.lua. */
     private static final String BODY = "Gielinor.GielinorBody";
+    /** How a person's piece begins (the builder's People.PIECE). */
+    private static final String PERSON = "Gielinor.GielinorPerson_";
 }
 
 // Project Gielinor. Copyright 2026 Project Gielinor contributors. All rights reserved.

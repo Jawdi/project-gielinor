@@ -24,6 +24,7 @@
 require "NPCs/ZombiesZoneDefinition"
 require "Gielinor_Outfits"
 require "Gielinor_Body"
+require "Gielinor_Monsters"
 
 -- How likely a zombie is to still have each piece of its clothes, in 100.
 local KEEPS = {top = 85, legs = 90, feet = 70}
@@ -134,8 +135,17 @@ local function stripZomboid(zombie)
     return changed
 end
 
+--- Gives a zombie the looks of one of Gielinor's people, whole, in place of a body and clothes.
+local function makePerson(zombie, look)
+    zombie:getItemVisuals():clear()
+    local visual = zombie:getHumanVisual()
+    GielinorBody.clearBody(visual)
+    visual:addBodyVisualFromItemType(look.piece)
+    zombie:resetModelNextFrame()
+end
+
 -- Runs for every zombie on every update, so the mod's Java says which few need
--- anything: 1 for an outfit, 2 for a body, 3 for looking over (now and then).
+-- anything: 1 for an outfit, 2 for a body, 3 for looking over (now and then), and 4 and 5 the same for somebody.
 local function onZombieUpdate(zombie)
     local needs = gielinorZombieNeeds(zombie)
     if needs == 0 then
@@ -145,7 +155,12 @@ local function onZombieUpdate(zombie)
         zombie:dressInPersistentOutfit(GielinorOutfits.zombies[ZombRand(#GielinorOutfits.zombies) + 1])
         needs = gielinorZombieNeeds(zombie)
     end
-    if needs == 2 then
+    if needs == 4 then
+        local person = gielinorPerson(zombie)
+        if person then makePerson(zombie, GielinorPeopleLooks[person]) end
+    elseif needs == 5 then
+        if stripZomboid(zombie) then zombie:resetModelNextFrame() end
+    elseif needs == 2 then
         makeGielinor(zombie)
     elseif needs == 3 then
         -- Wounds and underwear come off.
@@ -164,6 +179,15 @@ end
 --- Names the clothes a zombie drops for their colours, as Zomboid makes them
 --- from what the zombie wore when it dies.
 local function onZombieDead(zombie)
+    -- Somebody has on them what they'd drop in the original.
+    local person = gielinorPersonDied(zombie)
+    if person then
+        for _, drop in ipairs(GielinorMonsters.drops(GielinorPeopleKinds[person], GielinorPeopleDrops)) do
+            if getScriptManager():FindItem(drop.item) then
+                for _ = 1, GielinorMonsters.amount(drop.count) do zombie:getInventory():AddItem(drop.item) end
+            end
+        end
+    end
     local items = zombie:getInventory():getItems()
     for i = 0, items:size() - 1 do
         GielinorBody.nameClothes(items:get(i))

@@ -244,9 +244,8 @@ local function isPiece(itemType)
     return itemType ~= nil and luautils.stringStarts(itemType, PIECE_PREFIX)
 end
 
---- Lays a look's body onto a human visual, but for the `covered` regions,
---- in place of any Gielinor body it had and of Zomboid's (skin, hair, beard).
-function GielinorBody.layBody(visual, look, covered)
+--- Takes everything off a human visual's body, and hides Zomboid's own.
+function GielinorBody.clearBody(visual)
     local body = visual:getBodyVisuals()
     local old = {}
     for i = 0, body:size() - 1 do
@@ -256,15 +255,21 @@ function GielinorBody.layBody(visual, look, covered)
     for _, itemType in ipairs(old) do
         visual:removeBodyVisualFromItemType(itemType)
     end
+    visual:setSkinTextureName(GielinorBody.HIDDEN_SKIN)
+    visual:setHairModel("Bald")
+    visual:setBeardModel("")
+end
+
+--- Lays a look's body onto a human visual, but for the `covered` regions,
+--- in place of any Gielinor body it had and of Zomboid's (skin, hair, beard).
+function GielinorBody.layBody(visual, look, covered)
+    GielinorBody.clearBody(visual)
     for _, piece in ipairs(GielinorBody.bodyPieces(look, covered)) do
         local added = visual:addBodyVisualFromItemType(piece[1])
         if added then
             added:setTextureChoice(piece[2])
         end
     end
-    visual:setSkinTextureName(GielinorBody.HIDDEN_SKIN)
-    visual:setHairModel("Bald")
-    visual:setBeardModel("")
 end
 
 --- The body type a hairstyle's kit is for.

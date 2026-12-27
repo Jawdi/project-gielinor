@@ -27,6 +27,8 @@ final class MonsterBehavior extends BaseAnimalBehavior {
     private static final float NOTICE = 10, LEASH = 36, LOSE = 24;
     /** How far past where it roams it may find itself before it goes back, in squares, and how long it tries to, in seconds. */
     private static final float ASTRAY = 6, PATIENCE = 25;
+    /** How far a harmless one runs at the most, in squares. */
+    private static final float FLIGHT = 12;
     /** How much poison a poisonous blow leaves, of 100, and how much a burn hurts. */
     private static final float POISON = 12, BURN = 8;
     private final Monster monster;
@@ -118,6 +120,10 @@ final class MonsterBehavior extends BaseAnimalBehavior {
                 target = null;
                 return;
             }
+            if (monster.kind.style() == WorldMonsters.Style.HARMLESS) {
+                flee(attacker);
+                return;
+            }
             if (worthwhile(attacker)) {
                 target = attacker;
                 returning = false;
@@ -167,6 +173,21 @@ final class MonsterBehavior extends BaseAnimalBehavior {
     private void goHome() {
         returning = true;
         homeward = 0;
+    }
+
+    /** Runs from somebody, to anywhere it can get to straight. */
+    private void flee(IsoPlayer from) {
+        monster.stopAllMovementNow();
+        double away = Math.atan2(monster.getY() - from.getY(), monster.getX() - from.getX());
+        for (int tries = 0; tries < 12; tries++) {
+            double way = away + Rand.Next(-1.2F, 1.2F), far = Rand.Next(5F, FLIGHT);
+            float x = (float) (monster.getX() + Math.cos(way) * far), y = (float) (monster.getY() + Math.sin(way) * far);
+            IsoGridSquare square = monster.getCell().getGridSquare((int) Math.floor(x), (int) Math.floor(y), homeZ);
+            if (square != null && square.isFree(false) && square.TreatAsSolidFloor() && !PolygonalMap2.instance.lineClearCollide(monster.getX(), monster.getY(), x, y, homeZ)) {
+                go(x, y, true);
+                return;
+            }
+        }
     }
 
     /** Someone it can fight: alive, in the world, on foot, on its level and not hidden by the game's cheats. */

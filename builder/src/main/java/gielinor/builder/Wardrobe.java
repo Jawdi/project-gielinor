@@ -124,7 +124,7 @@ final class Wardrobe {
     /** The briefs' colour on each body type: body type B's match her fur top. */
     private static final int[] UNDERWEAR = {0xD8D2C4, ModelExporter.rgb(5772)};
 
-    private static final String MODULE = Main.MODULE;
+    static final String MODULE = Main.MODULE;
 
     /**
      * The clothes' names, by kit, from the game's own names for its styles
@@ -645,6 +645,11 @@ final class Wardrobe {
                 WindResistance = 0.25,
                 WorldStaticModel = Shoes_Ground,
         """;
+
+    /** The item behind a body piece. */
+    static String bodyPiece(String name) {
+        return item(name, "Gielinor body", null);
+    }
 
     /**
      * An item for a piece: clothing with `properties`, or (null) a body

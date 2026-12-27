@@ -51,7 +51,9 @@ public final class WorldMonsters {
 
     /** How a monster fights: up close, from afar, or up close with a breath of fire now and then. */
     enum Style {
-        MELEE, RANGED, MAGIC, DRAGONFIRE
+        MELEE, RANGED, MAGIC, DRAGONFIRE,
+        /** One nobody can fight in the original: it does no harm, and runs when it's hurt. */
+        HARMLESS
     }
 
     /** What sort of monster: its animal type, how it fights, whether it goes for people and is poisonous, and how many ticks between its attacks. */
@@ -74,8 +76,8 @@ public final class WorldMonsters {
     private static final float LAIR = 26;
     /** It doesn't come back in front of anyone. */
     private static final int UNSEEN = 18;
-    /** Hours of the game's time until one that was killed comes back. */
-    private static final double RETURNS = 12, BOSS_RETURNS = 48;
+    /** Hours of the game's time until one that was killed comes back: a boss is gone for a fortnight. */
+    private static final double RETURNS = 12, BOSS_RETURNS = 14 * 24;
     private static final String SAVED = "GielinorMonsters";
     private static WorldTables.Places<Spawn> spawns;
     private static Map<String, Kind> kinds;

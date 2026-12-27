@@ -56,7 +56,7 @@ final class Monsters {
         new Monsters(store, npcs, models, media).write();
     }
 
-    private static List<String[]> table(String name) throws IOException {
+    static List<String[]> table(String name) throws IOException {
         try (InputStream in = Monsters.class.getResourceAsStream(name)) {
             return new String(in.readAllBytes(), StandardCharsets.UTF_8).lines().skip(1).map(line -> line.split("\t")).toList();
         }

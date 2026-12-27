@@ -64,3 +64,50 @@ keep: Green dragonhide
 keep: Blue dragonhide
 keep: Red dragonhide
 keep: Black dragonhide
+
+# What only bosses have (tools/monsters.py, UNIQUES).
+keep: Fire cape
+keep: Berserker ring
+keep: Archers ring
+keep: Seers ring
+keep: Warrior ring
+keep: Tyrannical ring
+keep: Treasonous ring
+keep: Ring of the gods
+keep: Dragon chainbody
+keep: Serpentine helm
+keep: Toxic Staff of the Dead
+keep: Trident of the Seas
+keep: Abyssal tentacle
+keep: Kbd heads
+keep: Vorkath's head
+keep: Kq head
+keep: Elvarg's head
+keep: Draconic visage
+keep: Skeletal visage
+keep: Elysian sigil
+keep: Spectral sigil
+keep: Arcane sigil
+keep: Holy elixir
+keep: Odium shard 1
+keep: Odium shard 2
+keep: Odium shard 3
+keep: Malediction shard 1
+keep: Malediction shard 2
+keep: Malediction shard 3
+keep: Mole skin
+keep: Bryophyta's staff
+keep: Tanzanite fang
+
+# What creatures leave behind.
+keep: Long bone
+keep: Curved bone
+keep: Tokkul
+keep: Vampyre dust
+keep: Unicorn horn
+keep: Desert goat horn
+keep: Red spiders' eggs
+keep: Spider carcass
+keep: Jogre bones
+keep: Superior dragon bones
+keep: Mole claw

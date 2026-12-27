@@ -194,6 +194,8 @@ public final class Main {
 
     /** The outfit every Gielinor zombie is given. */
     static final String ZOMBIE_OUTFIT = "GielinorZombie";
+    /** The outfit of those who are somebody (see {@link People}), for the mod to tell them by. */
+    static final String PERSON_OUTFIT = "GielinorPerson";
 
     /**
      * The zombies' outfit (`clothing.xml`), and its name for the mod
@@ -204,17 +206,22 @@ public final class Main {
      * persistent outfit), from which the mod picks the same look every time.
      */
     private static String zombieOutfits(Path media) throws IOException {
-        String guid = java.util.UUID.nameUUIDFromBytes(("ProjectGielinor:outfit:" + ZOMBIE_OUTFIT).getBytes(StandardCharsets.UTF_8)).toString();
-        String outfit = "\t\t<m_Name>" + ZOMBIE_OUTFIT + "</m_Name>\r\n\t\t<m_Guid>" + guid + "</m_Guid>\r\n"
-            + "\t\t<m_Top>false</m_Top>\r\n\t\t<m_Pants>false</m_Pants>\r\n";
         Path lua = media.resolve("lua/shared/Gielinor_Outfits.lua");
         Files.createDirectories(lua.getParent());
         Files.writeString(lua, "-- Written by the Project Gielinor Content Builder: the content pack's zombie\n"
             + "-- outfits.\n\nGielinorOutfits = {\n    zombies = " + luaList(List.of(ZOMBIE_OUTFIT))
-            + ",\n    monsters = {},\n}\n", StandardCharsets.UTF_8);
+            + ",\n    people = " + luaList(List.of(PERSON_OUTFIT)) + ",\n    monsters = {},\n}\n", StandardCharsets.UTF_8);
         return "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n<outfitManager>\r\n"
-            + "\t<m_FemaleOutfits>\r\n" + outfit + "\t</m_FemaleOutfits>\r\n"
-            + "\t<m_MaleOutfits>\r\n" + outfit + "\t</m_MaleOutfits>\r\n</outfitManager>\r\n";
+            + "\t<m_FemaleOutfits>\r\n" + emptyOutfit(ZOMBIE_OUTFIT) + "\t</m_FemaleOutfits>\r\n"
+            + "\t<m_FemaleOutfits>\r\n" + emptyOutfit(PERSON_OUTFIT) + "\t</m_FemaleOutfits>\r\n"
+            + "\t<m_MaleOutfits>\r\n" + emptyOutfit(ZOMBIE_OUTFIT) + "\t</m_MaleOutfits>\r\n"
+            + "\t<m_MaleOutfits>\r\n" + emptyOutfit(PERSON_OUTFIT) + "\t</m_MaleOutfits>\r\n</outfitManager>\r\n";
+    }
+
+    private static String emptyOutfit(String name) {
+        String guid = java.util.UUID.nameUUIDFromBytes(("ProjectGielinor:outfit:" + name).getBytes(StandardCharsets.UTF_8)).toString();
+        return "\t\t<m_Name>" + name + "</m_Name>\r\n\t\t<m_Guid>" + guid + "</m_Guid>\r\n"
+            + "\t\t<m_Top>false</m_Top>\r\n\t\t<m_Pants>false</m_Pants>\r\n";
     }
 
     private static String luaList(List<String> names) {
@@ -403,6 +410,9 @@ public final class Main {
         Files.writeString(media.resolve("scripts/gielinor_wardrobe.txt"), Wardrobe.write(itemModels, media, zomboid.toPath()), StandardCharsets.UTF_8);
         step("Animals");
         Files.writeString(media.resolve("scripts/gielinor_animals.txt"), animals(npcs, itemModels, scripts, zomboid, media), StandardCharsets.UTF_8);
+        step("People");
+        Files.writeString(media.resolve("scripts/gielinor_people.txt"),
+            "module " + MODULE + "\n{\n    imports\n    {\n        Base\n    }\n" + People.write(npcs, itemModels, media) + "}\n", StandardCharsets.UTF_8);
         itemModels.writeGuidTable(media);
 
         StringBuilder script = new StringBuilder("module " + MODULE + "\n{\n    imports\n    {\n        Base\n    }\n");

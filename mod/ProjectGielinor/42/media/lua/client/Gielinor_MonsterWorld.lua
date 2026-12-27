@@ -15,8 +15,6 @@ Events.OnGielinorMark.Add(GielinorMagic.mark)
 
 -- How long a body lies there, in milliseconds.
 local BODY = 25000
--- Drops of more than this many of something are cut down: each is an item of its own here.
-local PLENTY, MOST = 10, 60
 
 local nextLook, nextCall = 0, 0
 local bodies = {}
@@ -39,6 +37,7 @@ Events.OnTick.Add(function()
     if now >= nextCall then
         nextCall = now + 100
         gielinorMonsters()
+        gielinorPeople()
     end
     if now >= nextLook then
         nextLook = now + 1000
@@ -46,15 +45,10 @@ Events.OnTick.Add(function()
     end
 end)
 
-local function amount(count)
-    if count <= PLENTY then return count end
-    return math.min(MOST, math.floor(PLENTY + 3 * math.sqrt(count - PLENTY)))
-end
-
 local function leaveDrops(square, kind)
     for _, drop in ipairs(GielinorMonsters.drops(kind)) do
         -- A pack built by an older version may lack some.
-        for _ = 1, getScriptManager():FindItem(drop.item) and amount(drop.count) or 0 do
+        for _ = 1, getScriptManager():FindItem(drop.item) and GielinorMonsters.amount(drop.count) or 0 do
             square:AddWorldInventoryItem(drop.item, ZombRandFloat(0.2, 0.8), ZombRandFloat(0.2, 0.8), 0)
         end
     end
@@ -64,7 +58,8 @@ Events.OnDeadBodySpawn.Add(function(corpse)
     if not corpse:isAnimal() then return end
     local look, kind = GielinorMonsters.known(corpse:getAnimalType())
     if not kind then return end
-    table.insert(bodies, {corpse = corpse, at = getTimestampMs() + BODY})
+    -- Some small creatures have no way of lying dead in the original, and are just gone.
+    table.insert(bodies, {corpse = corpse, at = getTimestampMs() + (kind.bodiless and 0 or BODY)})
     if corpse:getSquare() then
         leaveDrops(corpse:getSquare(), kind)
     end

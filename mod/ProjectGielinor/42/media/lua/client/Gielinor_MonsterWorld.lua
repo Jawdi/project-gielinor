@@ -6,6 +6,10 @@ if not GielinorImportedWorld or not GielinorMonsterLooks then return end
 require "Gielinor_Monsters"
 require "ISUI/Animal/ISAnimalContextMenu"
 require "TimedActions/GielinorShear"
+require "Gielinor_Magic"
+
+LuaEventManager.AddEvent("OnGielinorShot")
+Events.OnGielinorShot.Add(GielinorMagic.show)
 
 -- How long a body lies there, in milliseconds.
 local BODY = 25000

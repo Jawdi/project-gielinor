@@ -1,6 +1,7 @@
 package gielinor.mod;
 
 import zombie.GameTime;
+import zombie.Lua.LuaEventManager;
 import zombie.characters.BodyDamage.BodyPartType;
 import zombie.characters.CharacterStat;
 import zombie.characters.IsoGameCharacter;
@@ -32,7 +33,7 @@ final class MonsterBehavior extends BaseAnimalBehavior {
     private final float homeX, homeY;
     private final int homeZ;
     private IsoPlayer target;
-    private boolean returning, struck, lost;
+    private boolean returning, struck, lost, breath;
     private float think, rest, repath, wander, homeward, still, rooted;
     private float goneX, goneY;
 
@@ -79,7 +80,7 @@ final class MonsterBehavior extends BaseAnimalBehavior {
         if (monster.kind.poison() && Rand.NextBool(4)) {
             target.getStats().add(CharacterStat.POISON, POISON);
         }
-        if (monster.kind.style() == WorldMonsters.Style.DRAGONFIRE && Rand.NextBool(4)) {
+        if (breath) {
             var part = target.getBodyDamage().getBodyPart(BodyPartType.FromIndex(Rand.Next(BodyPartType.ToIndex(BodyPartType.MAX))));
             part.setBurned();
             part.AddDamage(BURN);
@@ -194,6 +195,16 @@ final class MonsterBehavior extends BaseAnimalBehavior {
             if (rest <= 0) {
                 rest = monster.kind.ticks() * TICK;
                 monster.atkTarget = target;
+                breath = monster.kind.style() == WorldMonsters.Style.DRAGONFIRE && Rand.NextBool(3);
+                String shot = switch (monster.kind.style()) {
+                    case MAGIC -> "magic";
+                    case RANGED -> "arrow";
+                    default -> breath ? "breath" : null;
+                };
+                if (shot != null) {
+                    // The mod's scripts draw it on its way (Gielinor_MonsterWorld).
+                    LuaEventManager.triggerEvent(WorldMonsters.SHOT, monster, target, shot);
+                }
             }
         } else if (rooted > 0) {
             monster.faceThisObject(target);

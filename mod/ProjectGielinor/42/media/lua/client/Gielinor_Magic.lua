@@ -11,7 +11,7 @@ local API = GielinorMagic
 local REACH, SPEED, PAUSE = 13, 15, 1500
 -- How long into the swing a spell leaves the staff, and how long its flash lasts.
 local WINDUP, FLASH = 280, 260
-local COLOURS = {air = {0.85, 0.95, 1}, water = {0.25, 0.5, 1}, earth = {0.45, 0.7, 0.25}, fire = {1, 0.45, 0.1}, undead = {1, 1, 0.6}, root = {0.3, 0.9, 0.4}, travel = {0.6, 0.4, 1}, gold = {1, 0.8, 0.2}}
+local COLOURS = {air = {0.85, 0.95, 1}, water = {0.25, 0.5, 1}, earth = {0.45, 0.7, 0.25}, fire = {1, 0.45, 0.1}, undead = {1, 1, 0.6}, root = {0.3, 0.9, 0.4}, magic = {0.75, 0.35, 1}, arrow = {0.95, 0.9, 0.75}, breath = {1, 0.4, 0.05}, travel = {0.6, 0.4, 1}, gold = {1, 0.8, 0.2}}
 local LANDS = {air = "BaseballBatHit", water = "GetWaterFromLake", earth = "StoneHit", fire = "FireCrackerSingleExplode", undead = "FireCrackerSingleExplode", root = "BreakObject"}
 local flying, flashes, ready = {}, {}, {}
 
@@ -61,7 +61,17 @@ function API.strike(character, does)
     return true
 end
 
+-- Something a creature lets fly, only to be seen: the creature's own blow does the harm.
+function API.show(from, target, kind)
+    local size = kind == "arrow" and 0.45 or kind == "breath" and 2.2 or 1
+    flying[#flying + 1] = {caster = from, target = target, shown = kind, size = size, leaves = getTimestampMs() + WINDUP, colour = COLOURS[kind], trail = {}}
+end
+
 local function land(bolt)
+    if bolt.shown then
+        if bolt.shown ~= "arrow" then API.flash(bolt.target:getX(), bolt.target:getY(), bolt.target:getZ(), bolt.shown) end
+        return
+    end
     local target, does = bolt.target, bolt.does
     API.flash(target:getX(), target:getY(), target:getZ(), does.element or "root")
     if LANDS[does.element or "root"] then target:playSound(LANDS[does.element or "root"]) end
@@ -91,7 +101,7 @@ local function fly()
             if not bolt.x then
                 local ahead = bolt.caster:getForwardDirection()
                 bolt.x, bolt.y, bolt.z = bolt.caster:getX() + ahead:getX() * 0.6, bolt.caster:getY() + ahead:getY() * 0.6, bolt.caster:getZ()
-                API.flash(bolt.x, bolt.y, bolt.z, bolt.does.element or "root", 3)
+                if bolt.shown ~= "arrow" then API.flash(bolt.x, bolt.y, bolt.z, bolt.shown or bolt.does.element or "root", 3) end
             end
             local dx, dy = bolt.target:getX() - bolt.x, bolt.target:getY() - bolt.y
             local far, step = math.sqrt(dx * dx + dy * dy), SPEED * passed / 1000
@@ -119,9 +129,10 @@ end
 function Glow:render()
     for _, bolt in ipairs(flying) do
         if bolt.x then
-            for i, past in ipairs(bolt.trail) do spot(self, past[1], past[2], bolt.z + 0.45, 52 - i * 4, bolt.colour, 0.5 - i * 0.05) end
-            spot(self, bolt.x, bolt.y, bolt.z + 0.45, 60, bolt.colour, 0.9)
-            spot(self, bolt.x, bolt.y, bolt.z + 0.45, 24, {1, 1, 1}, 1)
+            local size = bolt.size or 1
+            for i, past in ipairs(bolt.trail) do spot(self, past[1], past[2], bolt.z + 0.45, (52 - i * 4) * size, bolt.colour, 0.5 - i * 0.05) end
+            spot(self, bolt.x, bolt.y, bolt.z + 0.45, 60 * size, bolt.colour, 0.9)
+            spot(self, bolt.x, bolt.y, bolt.z + 0.45, 24 * size, {1, 1, 1}, 1)
         end
     end
     local now = getTimestampMs()

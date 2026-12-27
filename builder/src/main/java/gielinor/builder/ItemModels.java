@@ -46,59 +46,204 @@ final class ItemModels {
         this.fit = new HumanFit(skeleton);
     }
 
+    /** A worn piece on the skeleton: its mesh, and how each vertex is bound. */
+    private record Fitted(Mesh mesh, Bound[] bounds) {
+        /** The same vertices with only the faces in the skin's colour, or only the rest. */
+        Fitted only(boolean skin) {
+            Mesh part = new Mesh();
+            part.vertices.addAll(mesh.vertices);
+            part.groups.addAll(mesh.groups);
+            for (int f = 0; f < mesh.faces.size(); f++) {
+                if (mesh.sourceColours.get(f) == SKIN_SOURCE == skin) {
+                    part.faces.add(mesh.faces.get(f));
+                    part.colours.add(skin ? SharedPalette.shade(0) : mesh.colours.get(f));
+                    part.sourceColours.add(mesh.sourceColours.get(f));
+                }
+            }
+            return new Fitted(part, bounds);
+        }
+    }
+
     /**
-     * Writes a worn item as Zomboid clothing: its worn models put on
-     * Zomboid's skeleton as the player wears them, a palette texture, and a
-     * clothing definition. Returns false if it has nothing to show.
+     * How far (metres) what hangs round the neck is moved out from it. The
+     * game draws a chain over the chest it lies on however close they are;
+     * Zomboid goes by which is nearer, and as a chest bends it takes in what
+     * lies along it.
+     */
+    private static final double NECK_OUT = 0.006;
+
+    /** Moves a mesh out from the upright line through the neck, by `distance` in its own units. */
+    private static void outFromNeck(Mesh mesh, double distance) {
+        for (double[] v : mesh.vertices) {
+            double from = Math.hypot(v[0], v[2]);
+            if (from > 0) {
+                v[0] += distance * v[0] / from;
+                v[2] += distance * v[2] / from;
+            }
+        }
+    }
+
+    /**
+     * Heights (metres) a cape's faces are cut at. The game's hang from neck
+     * to hips in one face, as its people don't stoop; Zomboid's do, and their
+     * backs would come through it.
+     */
+    private static final double[] CAPE_ROWS = {0.72, 0.66, 0.60, 0.50, 0.40};
+
+    /** What the hands hold while a piece on them is worn: nothing, something in the right hand, the left, or both. */
+    static final String[] HAND_POSES = {"", "R", "L", "RL"};
+
+    /** The skin worn items leave bare, on each body type, by the piece it's written as (see {@link #writeBareSkin}). */
+    private final Map<String, Fitted[]> bareSkin = new java.util.LinkedHashMap<>();
+    /** The pieces already in {@link #bareSkin}, by what they show: an item in another metal shows the same skin. */
+    private final Map<String, String> bareByShape = new HashMap<>();
+    /** Each worn item's piece of bare skin, by the item's type. */
+    final Map<String, String> bareOf = new java.util.LinkedHashMap<>();
+    /** Each pair of gloves' pieces in each of {@link #HAND_POSES}, by the item's type. */
+    final Map<String, Map<String, List<String>>> gloves = new java.util.LinkedHashMap<>();
+
+    /**
+     * Writes a worn item as Zomboid clothing: the models the game's player
+     * wears it as on each body type, put on Zomboid's skeleton, a palette
+     * texture, and a clothing definition. Returns false if it has nothing to
+     * show.
+     *
+     * Many items carry the skin they leave bare (a face under an open helm,
+     * fingers in a glove), which the game draws in its wearer's colour. That
+     * goes to a body piece of its own, for the mod to lay on in the
+     * wearer's skin. Gloves go wholly to body pieces, in each pose of the
+     * hands (see {@link HumanFit#grip}), and the item itself shows nothing.
      */
     boolean exportWorn(ItemDefinition item, String type, ItemConverter.Slot slot, Path media) throws IOException {
-        Mesh mesh = merged(new int[]{item.maleModel0, item.maleModel1, item.maleModel2}, item, null, null);
-        if (mesh.faces.isEmpty()) {
-            return false;
+        int[][] models = {{item.maleModel0, item.maleModel1, item.maleModel2}, {item.femaleModel0, item.femaleModel1, item.femaleModel2}};
+        int[] lower = {item.maleOffset, item.femaleOffset};
+        boolean onHands = slot == ItemConverter.Slot.HANDS;
+        String name = "Gielinor_" + type;
+        Palette palette = new Palette();
+        for (String pose : onHands ? HAND_POSES : new String[]{""}) {
+            String piece = onHands ? "GielinorGloves_" + type + pose : name;
+            Fitted[] worn = new Fitted[2];
+            fit.grip(pose.contains("R"), pose.contains("L"));
+            for (int body = 0; body < 2; body++) {
+                Mesh mesh = merged(models[body], item, null, null);
+                for (double[] v : mesh.vertices) {
+                    v[1] += lower[body];
+                }
+                if (slot == ItemConverter.Slot.NECK) {
+                    outFromNeck(mesh, NECK_OUT * playerCrown(body) / HumanFit.HEIGHT);
+                }
+                if (slot == ItemConverter.Slot.CAPE) {
+                    for (double height : CAPE_ROWS) {
+                        cutAt(mesh, new Bound[0], -height * playerCrown(body) / HumanFit.HEIGHT);
+                    }
+                }
+                fit.bodyType(body);
+                worn[body] = fitted(mesh, playerCrown(body));
+            }
+            fit.grip(false, false);
+            fit.bodyType(-1);
+            if (worn[0].only(false).mesh.faces.isEmpty()) {
+                return false;
+            }
+            Path meshDir = media.resolve("models_X/Skinned/Clothes/Gielinor");
+            Files.createDirectories(meshDir);
+            // Every colour of both before either's written: where a colour is
+            // in the texture depends on how many there are.
+            for (Fitted body : worn) {
+                body.mesh.colours.forEach(palette::add);
+            }
+            for (int body = 0; body < 2; body++) {
+                Fitted cloth = worn[body].only(false);
+                String mesh = body == 0 ? piece : piece + "_B";
+                cloth.mesh.bothSides = cloth.mesh.faces.size();
+                cloth.mesh.writeSkinnedX(meshDir.resolve(mesh + ".X"), mesh, name + ".png", palette, skeleton, moves(cloth));
+            }
+            List<String> pieces = new java.util.ArrayList<>(List.of(piece));
+            String bare = bareSkin(type + pose, worn);
+            if (onHands) {
+                writeClothingDefinition(piece, piece, piece + "_B", List.of(), null, List.of(name), media);
+                if (bare != null) {
+                    pieces.add(bare);
+                }
+                gloves.computeIfAbsent(type, k -> new java.util.LinkedHashMap<>()).put(pose, pieces);
+            } else {
+                writeClothingDefinition(name, name, name + "_B", masks(item), hatCategory(item), List.of(name), media);
+                if (bare != null) {
+                    bareOf.put(type, bare);
+                }
+            }
         }
-        Bound[] bounds = fitted(mesh, HumanFit.PLAYER_CROWN, false, slot != ItemConverter.Slot.CAPE);
-        writeClothing("Gielinor_" + type, mesh, bounds, masks(slot, bounds), hatCategory(item), media);
+        if (onHands) {
+            writeClothingDefinition(name, "", "", masks(item), null, List.of(), media);
+        }
+        Path textureDir = media.resolve("textures/Clothes/Gielinor");
+        Files.createDirectories(textureDir);
+        palette.write(textureDir.resolve(name + ".png"));
         return true;
     }
 
     /**
-     * Writes a whole creature (a zombie, say) as one skinned clothing piece
-     * that hides the body under it entirely: its models merged and recoloured
-     * as its definition says, scaled to a person's height, its arms read from
-     * where it holds them (`findArms`) or taken to hang as the player's do.
-     * Returns false if it has nothing to show.
+     * Keeps the bare skin of a worn item for {@link #writeBareSkin}, and
+     * returns the name of the piece it goes in (shared by items showing the
+     * same skin), or null if it leaves none bare.
      */
-    boolean exportFigure(String name, int[] models, short[] recolorFind, short[] recolorReplace, boolean findArms, Path media) throws IOException {
-        Mesh mesh = merged(models, null, recolorFind, recolorReplace);
-        if (mesh.faces.isEmpty() || !standsUpright(mesh)) {
-            return false;
+    private String bareSkin(String type, Fitted[] worn) {
+        Fitted[] skin = {worn[0].only(true), worn[1].only(true)};
+        if (skin[0].mesh.faces.isEmpty() && skin[1].mesh.faces.isEmpty()) {
+            return null;
         }
-        double crown = 0;
-        for (double[] v : mesh.vertices) {
-            crown = Math.max(crown, -v[1]);
+        StringBuilder shape = new StringBuilder();
+        for (Fitted body : skin) {
+            shape.append('/');
+            for (int[] face : body.mesh.faces) {
+                for (int v : face) {
+                    for (double c : body.mesh.vertices.get(v)) {
+                        shape.append(Math.round(c * 1e5)).append(',');
+                    }
+                }
+            }
         }
-        Bound[] bounds = fitted(mesh, crown, findArms, true);
-        writeClothing(name, mesh, bounds, java.util.List.of(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10), NO_HAIR_OR_BEARD, media);
-        return true;
+        String name = "GielinorBare_" + type;
+        String same = bareByShape.putIfAbsent(shape.toString(), name);
+        if (same != null) {
+            return same;
+        }
+        bareSkin.put(name, skin);
+        return name;
     }
 
-    /**
-     * Whether a creature stands on two legs like a person: much taller than
-     * it is deep from front to back. Some of the game's zombies are rats and
-     * the like, which can't be fitted onto a person.
-     */
-    private static boolean standsUpright(Mesh mesh) {
-        double top = Double.MAX_VALUE;
-        double bottom = -Double.MAX_VALUE;
-        double front = Double.MAX_VALUE;
-        double back = -Double.MAX_VALUE;
-        for (double[] v : mesh.vertices) {
-            top = Math.min(top, v[1]);
-            bottom = Math.max(bottom, v[1]);
-            front = Math.min(front, v[2]);
-            back = Math.max(back, v[2]);
+    /** Writes the skin worn items leave bare as body pieces in `skin`'s `choices` colours, and returns their names. */
+    java.util.Set<String> writeBareSkin(SharedPalette skin, int choices, Path media) throws IOException {
+        List<String> textures = choicesOf(skin, choices);
+        Path meshDir = media.resolve("models_X/Skinned/Clothes/Gielinor");
+        for (Map.Entry<String, Fitted[]> piece : bareSkin.entrySet()) {
+            String name = piece.getKey();
+            String[] meshes = {"", ""};
+            for (int body = 0; body < 2; body++) {
+                Fitted bare = piece.getValue()[body];
+                if (bare.mesh.faces.isEmpty()) {
+                    continue;
+                }
+                meshes[body] = body == 0 ? name : name + "_B";
+                bare.mesh.smooth = true;
+                bare.mesh.bothSides = bare.mesh.faces.size();
+                String[] parts = bodyParts(bare.mesh, bare.bounds);
+                bare.mesh.writeSkinnedX(meshDir.resolve(meshes[body] + ".X"), meshes[body], skin.name() + "_0.png",
+                    (face, corner) -> skin.uv(parts[face], bare.mesh.colours.get(face), face, corner), skeleton, moves(bare));
+            }
+            writeClothingDefinition(name, meshes[0], meshes[1], List.of(), null, textures, media);
         }
-        return back - front < 0.7 * (bottom - top);
+        return bareSkin.keySet();
+    }
+
+    /** How tall each body type's default body stands, in game units: what's worn on it is fitted at the same height. */
+    private final double[] playerCrowns = new double[2];
+
+    double playerCrown(int body) throws IOException {
+        if (playerCrowns[body] == 0) {
+            playerCrowns[body] = kitCrown(Wardrobe.defaultKits(body));
+        }
+        return playerCrowns[body];
     }
 
     /**
@@ -117,7 +262,7 @@ final class ItemModels {
         for (int i = 0; i < bounds.length; i++) {
             mesh.vertices.set(i, bounds[i].position());
         }
-        mesh.orientPieces(outward);
+        mesh.windFromGame(outward);
         Palette palette = new Palette();
         mesh.colours.forEach(palette::add);
         Path meshDir = media.resolve("models_X/Skinned/Gielinor");
@@ -140,8 +285,8 @@ final class ItemModels {
     }
 
     /** How tall the body made of these identity kits stands, in game units. */
-    double kitCrown(java.util.List<Integer> kits) throws IOException {
-        java.util.List<Integer> models = new java.util.ArrayList<>();
+    double kitCrown(List<Integer> kits) throws IOException {
+        List<Integer> models = new java.util.ArrayList<>();
         for (int kit : kits) {
             for (int m : exporter.kitModels(kit)) {
                 models.add(m);
@@ -155,7 +300,7 @@ final class ItemModels {
     }
 
     /** The body parts a player can choose from (see {@link ModelExporter#selectableKits}). */
-    java.util.List<net.runelite.cache.definitions.KitDefinition> selectableKits() throws IOException {
+    List<net.runelite.cache.definitions.KitDefinition> selectableKits() throws IOException {
         return exporter.selectableKits();
     }
 
@@ -178,13 +323,11 @@ final class ItemModels {
      * identity kits (`kits`: a torso and its sleeves, a hairstyle), fitted to
      * Zomboid's skeleton at the body's height `crown`. `colour` colours (or
      * leaves out) each face against `palette`, whose `choices` textures the
-     * piece's clothing definition offers. `push` moves the piece out along its
-     * surface (in metres; in if negative), so clothes sit just over the body
-     * beneath. Returns false if no face is left.
+     * piece's clothing definition offers. Returns false if no face is left.
      */
-    boolean exportWardrobe(String name, int[] kits, double crown, double push, SharedPalette palette, int choices,
+    boolean exportWardrobe(String name, int[] kits, double crown, SharedPalette palette, int choices,
             FaceColour colour, Path media) throws IOException {
-        return exportWardrobe(name, kits, new int[0], crown, push, palette, choices, colour, false, new double[0], media);
+        return exportWardrobe(name, kits, new int[0], crown, palette, choices, colour, false, new double[0], media);
     }
 
     /**
@@ -194,9 +337,9 @@ final class ItemModels {
      * first cut in two there, so a band between cuts can be coloured however
      * large the model's faces are.
      */
-    boolean exportWardrobe(String name, int[] kits, int[] pieces, double crown, double push, SharedPalette palette, int choices,
+    boolean exportWardrobe(String name, int[] kits, int[] pieces, double crown, SharedPalette palette, int choices,
             FaceColour colour, boolean smooth, double[] cuts, Path media) throws IOException {
-        java.util.List<Integer> models = new java.util.ArrayList<>();
+        List<Integer> models = new java.util.ArrayList<>();
         for (int kit : kits) {
             for (int m : exporter.kitModels(kit)) {
                 models.add(m);
@@ -205,11 +348,12 @@ final class ItemModels {
         for (int m : pieces) {
             models.add(m);
         }
-        Mesh mesh = merged(models.stream().mapToInt(Integer::intValue).toArray(), null, null, null);
+        Fitted fitted = fitted(merged(models.stream().mapToInt(Integer::intValue).toArray(), null, null, null), crown);
+        Mesh mesh = fitted.mesh;
         if (mesh.faces.isEmpty()) {
             return false;
         }
-        Bound[] bounds = fitted(mesh, crown, false, true);
+        Bound[] bounds = fitted.bounds;
         for (double cut : cuts) {
             bounds = cutAt(mesh, bounds, cut);
         }
@@ -234,17 +378,13 @@ final class ItemModels {
         if (part.faces.isEmpty()) {
             return false;
         }
+        part.bothSides = part.faces.size();
         String[] parts = bodyParts(part, bounds);
-        pushAlongSurface(part, push);
         Path meshDir = media.resolve("models_X/Skinned/Clothes/Gielinor");
         Files.createDirectories(meshDir);
         part.writeSkinnedX(meshDir.resolve(name + ".X"), name, palette.name() + "_0.png",
             (face, corner) -> palette.uv(parts[face], part.colours.get(face), face, corner), skeleton, bounds);
-        java.util.List<String> textures = new java.util.ArrayList<>();
-        for (int i = 0; i < choices; i++) {
-            textures.add(palette.name() + "_" + i);
-        }
-        writeClothingDefinition(name, java.util.List.of(), null, false, textures, media);
+        writeClothingDefinition(name, name, name, List.of(), null, choicesOf(palette, choices), media);
         return true;
     }
 
@@ -265,19 +405,20 @@ final class ItemModels {
      * come in every skin. The piece also carries the skin under the cloth,
      * which shows through tears. Returns whether the garment has any cloth.
      */
-    boolean exportGarment(String name, String skinName, int[] kits, double crown, double push, FaceColour colour,
-            int[][] choices, SharedPalette skin, int skinChoices, java.util.function.BooleanSupplier skirt, Path media) throws IOException {
-        java.util.List<Integer> models = new java.util.ArrayList<>();
+    boolean exportGarment(String name, String skinName, int[] kits, double crown, FaceColour colour,
+            int[][] choices, SharedPalette skin, int skinChoices, Path media) throws IOException {
+        List<Integer> models = new java.util.ArrayList<>();
         for (int kit : kits) {
             for (int m : exporter.kitModels(kit)) {
                 models.add(m);
             }
         }
-        Mesh mesh = merged(models.stream().mapToInt(Integer::intValue).toArray(), null, null, null);
+        Fitted fitted = fitted(merged(models.stream().mapToInt(Integer::intValue).toArray(), null, null, null), crown);
+        Mesh mesh = fitted.mesh;
         if (mesh.faces.isEmpty()) {
             return false;
         }
-        Bound[] bounds = fitted(mesh, crown, false, true);
+        Bound[] bounds = fitted.bounds;
         Mesh cloth = new Mesh();
         Mesh bare = new Mesh();
         for (double[] v : mesh.vertices) {
@@ -301,17 +442,18 @@ final class ItemModels {
         if (cloth.faces.isEmpty()) {
             return false;
         }
-        // How it moves: a skirt (known now its faces are seen) as Zomboid's
-        // skirts do; its place on the body's texture still by its legs.
-        Bound[] moves = skirt.getAsBoolean() ? fit.asSkirt(bounds) : bounds;
+        // How it moves: a skirt as Zomboid's skirts do; its place on the
+        // body's texture still by its legs.
+        Bound[] moves = moves(new Fitted(cloth, bounds));
         Path meshDir = media.resolve("models_X/Skinned/Clothes/Gielinor");
         Path textureDir = media.resolve("textures/Clothes/Gielinor/Garments");
         Files.createDirectories(meshDir);
         Files.createDirectories(textureDir);
-        GarmentLayout layout = new GarmentLayout(skeleton, cloth, bounds);
-        pushAlongSurface(cloth, push);
+        cloth.bothSides = cloth.faces.size();
+        bare.bothSides = bare.faces.size();
+        GarmentLayout layout = new GarmentLayout(skeleton, cloth, bounds, outward);
         cloth.writeSkinnedX(meshDir.resolve(name + ".X"), name, "x.png", layout::uv, skeleton, moves);
-        java.util.List<String> textures = new java.util.ArrayList<>();
+        List<String> textures = new java.util.ArrayList<>();
         for (int i = 0; i < choices.length; i++) {
             textures.add("garments\\" + name + "_" + i);
         }
@@ -333,7 +475,7 @@ final class ItemModels {
         } catch (java.io.UncheckedIOException e) {
             throw e.getCause();
         }
-        writeClothingDefinition(name, java.util.List.of(), null, false, textures, media);
+        writeClothingDefinition(name, name, name, List.of(), null, textures, media);
         // The skin under the cloth, which shows where the cloth tears (as
         // Zomboid's body does under its clothes): the cloth again, a little
         // inside it. It goes with the bare skin, which never tears.
@@ -345,7 +487,7 @@ final class ItemModels {
             lining.faces.add(cloth.faces.get(f));
             lining.colours.add(SharedPalette.shade(0));
         }
-        pushAlongSurface(lining, -push - LINING_IN);
+        pushAlongSurface(lining, -LINING_IN);
         int offset = bare.vertices.size();
         bare.vertices.addAll(lining.vertices);
         for (int f = 0; f < lining.faces.size(); f++) {
@@ -356,18 +498,15 @@ final class ItemModels {
         Bound[] bareBounds = new Bound[bounds.length * 2];
         System.arraycopy(bounds, 0, bareBounds, 0, bounds.length);
         System.arraycopy(bounds, 0, bareBounds, bounds.length, bounds.length);
+        // Bare legs under a skirt go with the legs; only the skirt's lining swings with it.
         Bound[] bareMoves = new Bound[moves.length * 2];
-        System.arraycopy(moves, 0, bareMoves, 0, moves.length);
+        System.arraycopy(bounds, 0, bareMoves, 0, bounds.length);
         System.arraycopy(moves, 0, bareMoves, moves.length, moves.length);
         {
             String[] parts = bodyParts(bare, bareBounds);
             bare.writeSkinnedX(meshDir.resolve(skinName + ".X"), skinName, skin.name() + "_0.png",
                 (face, corner) -> skin.uv(parts[face], bare.colours.get(face), face, corner), skeleton, bareMoves);
-            java.util.List<String> skinTextures = new java.util.ArrayList<>();
-            for (int i = 0; i < skinChoices; i++) {
-                skinTextures.add(skin.name() + "_" + i);
-            }
-            writeClothingDefinition(skinName, java.util.List.of(), null, false, skinTextures, media);
+            writeClothingDefinition(skinName, skinName, skinName, List.of(), null, choicesOf(skin, skinChoices), media);
         }
         return true;
     }
@@ -380,8 +519,9 @@ final class ItemModels {
     /**
      * Cuts every face crossing the height `y` into a face on one side and two
      * on the other, keeping each face's winding and colours. A new vertex
-     * lies on the edge it cuts and moves with the bone of the edge's nearer
-     * end. Returns the bounds with the new vertices'.
+     * lies on the edge it cuts, and goes with the group and the bones of the
+     * edge's nearer end. Returns the bounds with the new vertices' (none if
+     * there are none yet).
      */
     private static Bound[] cutAt(Mesh mesh, Bound[] bounds, double y) {
         List<Bound> all = new java.util.ArrayList<>(java.util.Arrays.asList(bounds));
@@ -440,9 +580,14 @@ final class ItemModels {
             double[] pb = mesh.vertices.get(b);
             double t = (y - pa[1]) / (pb[1] - pa[1]);
             double[] p = {pa[0] + (pb[0] - pa[0]) * t, y, pa[2] + (pb[2] - pa[2]) * t};
-            Bound near = bounds.get(t < 0.5 ? a : b);
+            int near = t < 0.5 ? a : b;
             mesh.vertices.add(p);
-            bounds.add(new Bound(p, near.bones(), near.weights()));
+            if (!mesh.groups.isEmpty()) {
+                mesh.groups.add(mesh.groups.get(near));
+            }
+            if (!bounds.isEmpty()) {
+                bounds.add(new Bound(p, bounds.get(near).bones(), bounds.get(near).weights()));
+            }
             return mesh.vertices.size() - 1;
         });
     }
@@ -539,17 +684,9 @@ final class ItemModels {
         return mesh;
     }
 
-    /** Whether the wardrobe pieces being written are a body's legs or feet, so none of them goes with an arm. */
-    private boolean legsOnly;
-
-    /**
-     * Fits the wardrobe pieces written next to the player's body type (0 for
-     * A, 1 for B, -1 for anything else), and, with `legsOnly`, keeps them off
-     * the arms: a skirt hangs beside the hands, and would go with them.
-     */
-    void fitting(int bodyType, boolean legsOnly) {
+    /** Fits the wardrobe pieces written next to the player's body type: 0 for A, 1 for B, -1 for anything else. */
+    void fitting(int bodyType) {
         fit.bodyType(bodyType);
-        this.legsOnly = legsOnly;
     }
 
     /** Fits the pieces written next with the right and left hands closed on what they hold (see {@link HumanFit#grip}). */
@@ -557,126 +694,118 @@ final class ItemModels {
         fit.grip(right, left);
     }
 
-    /** Puts a model on Zomboid's skeleton (see {@link HumanFit#fit}), winds each piece of it Zomboid's way, and returns how each vertex is bound. */
-    private Bound[] fitted(Mesh mesh, double crown, boolean findArms, boolean armsAllowed) {
-        Bound[] bounds = fit.fit(mesh, crown, findArms, armsAllowed && !legsOnly);
-        mesh.orientPieces(outward);
-        return bounds;
+    /**
+     * Puts a model the game's player wears on Zomboid's skeleton (see
+     * {@link HumanFit#fit}), wound as Zomboid's meshes are and without the
+     * mark shoes carry on the ground (see {@link PlayerGroups#GROUND}).
+     */
+    private Fitted fitted(Mesh mesh, double crown) {
+        for (int f = mesh.faces.size() - 1; f >= 0; f--) {
+            int[] face = mesh.faces.get(f);
+            if (mesh.groups.get(face[0]) == PlayerGroups.GROUND && mesh.groups.get(face[1]) == PlayerGroups.GROUND
+                    && mesh.groups.get(face[2]) == PlayerGroups.GROUND) {
+                mesh.faces.remove(f);
+                mesh.colours.remove(f);
+                mesh.sourceColours.remove(f);
+            }
+        }
+        Bound[] bounds = fit.fit(mesh, crown);
+        mesh.windFromGame(outward);
+        return new Fitted(mesh, bounds);
     }
 
+    /** How a piece's vertices move: as they were bound, but for its skirts, which swing as Zomboid's do. */
+    private Bound[] moves(Fitted piece) {
+        return fit.asSkirt(piece.mesh, piece.bounds, skirts(piece.mesh));
+    }
+
+    /** A face of a skirt this low (metres, below the knee's top) lies this near the middle. */
+    private static final double SKIRT_BELOW = 0.33;
+    private static final double SKIRT_MIDDLE = 0.02;
+
     /**
-     * The body parts a worn piece hides (Zomboid's character mask parts: 1
-     * torso, 2 pelvis, 3 and 5 the left and right arm, 4 and 6 the hands, 7
-     * and 9 the legs, 8 and 10 the feet), so the body doesn't show through
-     * it. A part is hidden only if the piece really covers it.
+     * Which vertices are in a skirt: a piece of the mesh joined across the
+     * middle well below the crotch, which trousers are only at the crotch.
+     * What hangs from the shoulders is joined there too, but it's a cape.
      */
-    private static java.util.List<Integer> masks(ItemConverter.Slot slot, Bound[] bounds) {
-        java.util.Set<String> used = new java.util.HashSet<>();
-        for (Bound b : bounds) {
-            used.add(b.bone());
-        }
-        java.util.List<Integer> out = new java.util.ArrayList<>();
-        switch (slot) {
-            case BODY -> {
-                if (used.contains("Bip01_Spine") && used.contains("Bip01_Spine1")) {
-                    out.add(1);
+    private static boolean[] skirts(Mesh mesh) {
+        boolean[] out = new boolean[mesh.vertices.size()];
+        for (List<Integer> piece : mesh.pieces()) {
+            boolean joined = false;
+            for (int f : piece) {
+                double height = 0;
+                double across = 0;
+                for (int v : mesh.faces.get(f)) {
+                    height += mesh.vertices.get(v)[1] / 3;
+                    across += Math.abs(mesh.vertices.get(v)[0]) / 3;
                 }
-                if (used.contains("Bip01_L_UpperArm") && used.contains("Bip01_L_Forearm")) {
-                    out.add(3);
-                }
-                if (used.contains("Bip01_R_UpperArm") && used.contains("Bip01_R_Forearm")) {
-                    out.add(5);
-                }
+                joined |= height < SKIRT_BELOW && across < SKIRT_MIDDLE;
             }
-            case LEGS -> {
-                if (used.contains("Bip01_Pelvis")) {
-                    out.add(2);
+            if (joined) {
+                for (int f : piece) {
+                    for (int v : mesh.faces.get(f)) {
+                        out[v] = mesh.groups.isEmpty() || PlayerGroups.place(mesh.groups.get(v)) != PlayerGroups.CAPE;
+                    }
                 }
-                if (used.contains("Bip01_L_Thigh") && used.contains("Bip01_L_Calf")) {
-                    out.add(7);
-                }
-                if (used.contains("Bip01_R_Thigh") && used.contains("Bip01_R_Calf")) {
-                    out.add(9);
-                }
-            }
-            case HANDS -> {
-                if (used.contains("Bip01_L_Hand")) {
-                    out.add(4);
-                }
-                if (used.contains("Bip01_R_Hand")) {
-                    out.add(6);
-                }
-            }
-            case FEET -> {
-                if (used.contains("Bip01_L_Foot")) {
-                    out.add(8);
-                }
-                if (used.contains("Bip01_R_Foot")) {
-                    out.add(10);
-                }
-            }
-            default -> {
             }
         }
         return out;
     }
 
+    /** The parts of the body each of the game's equipment slots covers, as Zomboid's character mask numbers them (by slot). */
+    private static final Map<Integer, List<Integer>> SLOT_MASKS = Map.of(
+        4, List.of(1), 6, List.of(3, 5), 7, List.of(2, 7, 9), 9, List.of(4, 6), 10, List.of(8, 10));
+
     /**
-     * Zomboid's hat category for a piece that takes the place of hair and
-     * beard: its character's hair and beard aren't drawn while it's worn.
+     * The body parts a worn item hides (Zomboid's character mask parts: 1
+     * torso, 2 pelvis, 3 and 5 the left and right arm, 4 and 6 the hands, 7
+     * and 9 the legs, 8 and 10 the feet). As in the game, it's the slot it
+     * goes in and any others it names (a platebody names the arms, a
+     * chainbody doesn't); what it leaves bare of those is in its own model.
      */
-    private static final String NO_HAIR_OR_BEARD = "nohairnobeard";
+    private static List<Integer> masks(ItemDefinition item) {
+        List<Integer> out = new java.util.ArrayList<>();
+        for (int slot : new int[]{item.wearPos1, item.wearPos2, item.wearPos3}) {
+            out.addAll(SLOT_MASKS.getOrDefault(slot, List.of()));
+        }
+        return out;
+    }
+
     /** The game's equipment slots for the hair and the jaw (the beard). */
     private static final int HAIR = 8;
     private static final int JAW = 11;
 
     /**
-     * The hat category of a worn item: whether it hides its wearer's hair
-     * and beard, as the game's items name the extra body parts they hide.
+     * The hat category of a worn item: which of Zomboid's hair and beard it
+     * takes the place of, as the game's items name the extra body parts they
+     * hide, or null for neither.
      */
     private static String hatCategory(ItemDefinition item) {
         boolean hair = item.wearPos2 == HAIR || item.wearPos3 == HAIR;
         boolean jaw = item.wearPos2 == JAW || item.wearPos3 == JAW;
-        return hair && jaw ? NO_HAIR_OR_BEARD : hair ? "nohair" : jaw ? "nobeard" : null;
+        return hair && jaw ? "nohairnobeard" : hair ? "nohair" : jaw ? "nobeard" : null;
     }
 
     /**
-     * Writes a skinned clothing piece: its mesh, palette and clothing
-     * definition. `hatCategory` (or null) says whether it hides hair or beard.
+     * Writes the clothing definition `name`, for the models `male` and
+     * `female` (body types A and B; empty for none), offering `textures` (in
+     * `textures/Clothes/Gielinor`).
      */
-    private void writeClothing(String name, Mesh mesh, Bound[] bounds, java.util.List<Integer> masks, String hatCategory, Path media) throws IOException {
-        writeClothing(name, mesh, bounds, masks, hatCategory, false, media);
-    }
-
-    /** The same; a `tintable` piece takes its colour from the tint the mod gives it. */
-    private void writeClothing(String name, Mesh mesh, Bound[] bounds, java.util.List<Integer> masks, String hatCategory, boolean tintable, Path media) throws IOException {
-        Palette palette = new Palette();
-        mesh.colours.forEach(palette::add);
-        Path meshDir = media.resolve("models_X/Skinned/Clothes/Gielinor");
-        Path textureDir = media.resolve("textures/Clothes/Gielinor");
-        Files.createDirectories(meshDir);
-        Files.createDirectories(textureDir);
-        mesh.writeSkinnedX(meshDir.resolve(name + ".X"), name, name + ".png", palette, skeleton, bounds);
-        palette.write(textureDir.resolve(name + ".png"));
-        writeClothingDefinition(name, masks, hatCategory, tintable, java.util.List.of(name), media);
-    }
-
-    /** Writes a clothing definition for the model `name`, offering `textures` (in `textures/Clothes/Gielinor`). */
-    private void writeClothingDefinition(String name, java.util.List<Integer> masks, String hatCategory, boolean tintable,
-            java.util.List<String> textures, Path media) throws IOException {
+    private void writeClothingDefinition(String name, String male, String female, List<Integer> masks, String hatCategory,
+            List<String> textures, Path media) throws IOException {
         String guid = java.util.UUID.nameUUIDFromBytes(("ProjectGielinor:" + name).getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
         String path = "media/clothing/clothingItems/" + name + ".xml";
         clothingGuids.put(path, guid);
         Files.createDirectories(media.resolve("clothing/clothingItems"));
-        // The same mesh serves both bodies until there's a fit for the female skeleton.
         StringBuilder xml = new StringBuilder();
         xml.append("<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n<clothingItem>\r\n");
         xml.append("\t<m_GUID>").append(guid).append("</m_GUID>\r\n");
-        xml.append("\t<m_MaleModel>skinned\\clothes\\gielinor\\").append(name).append("</m_MaleModel>\r\n");
-        xml.append("\t<m_FemaleModel>skinned\\clothes\\gielinor\\").append(name).append("</m_FemaleModel>\r\n");
+        String folder = "skinned\\clothes\\gielinor\\";
+        xml.append("\t<m_MaleModel>").append(male.isEmpty() ? "" : folder + male).append("</m_MaleModel>\r\n");
+        xml.append("\t<m_FemaleModel>").append(female.isEmpty() ? "" : folder + female).append("</m_FemaleModel>\r\n");
         xml.append("\t<m_AltMaleModel></m_AltMaleModel>\r\n\t<m_AltFemaleModel></m_AltFemaleModel>\r\n");
         xml.append("\t<m_Static>false</m_Static>\r\n\t<m_AllowRandomHue>false</m_AllowRandomHue>\r\n");
-        xml.append("\t<m_AllowRandomTint>").append(tintable).append("</m_AllowRandomTint>\r\n\t<m_AttachBone></m_AttachBone>\r\n");
+        xml.append("\t<m_AllowRandomTint>false</m_AllowRandomTint>\r\n\t<m_AttachBone></m_AttachBone>\r\n");
         // Zomboid cuts clothing worn under other clothing with mask images
         // laid out like its own body texture; a palette texture isn't, so
         // the cuts would fall in random places. "none" leaves it whole, as
@@ -684,6 +813,11 @@ final class ItemModels {
         xml.append("\t<m_MasksFolder>none</m_MasksFolder>\r\n");
         if (hatCategory != null) {
             xml.append("\t<m_HatCategory>").append(hatCategory).append("</m_HatCategory>\r\n");
+        }
+        if (male.isEmpty() || female.isEmpty()) {
+            // Zomboid paints clothing without a model onto its body, and
+            // wants a texture for it: its own empty one.
+            xml.append("\t<m_BaseTextures>emptytexture</m_BaseTextures>\r\n");
         }
         for (int mask : masks) {
             xml.append("\t<m_Masks>").append(mask).append("</m_Masks>\r\n");
@@ -693,6 +827,20 @@ final class ItemModels {
         }
         xml.append("</clothingItem>\r\n");
         Files.writeString(media.resolve("clothing/clothingItems/" + name + ".xml"), xml);
+    }
+
+    /** The textures of a shared palette's first `count` colours. */
+    private static List<String> choicesOf(SharedPalette palette, int count) {
+        List<String> out = new java.util.ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            out.add(palette.name() + "_" + i);
+        }
+        return out;
+    }
+
+    /** Writes the clothing definition of a piece that shows nothing, but has a choice of `palette`'s first `choices` colours to keep. */
+    void writeEmpty(String name, SharedPalette palette, int choices, Path media) throws IOException {
+        writeClothingDefinition(name, "", "", List.of(), null, choicesOf(palette, choices), media);
     }
 
     /** The clothing definitions written so far, by name, with their GUIDs. */
@@ -749,6 +897,7 @@ final class ItemModels {
         if (mesh.faces.isEmpty()) {
             return null;
         }
+        mesh.windFromGame(outward);
         ModelExporter.alignHeld(mesh, hand, template);
         writeHeld(mesh, type, media);
         return new ZomboidItems.Block("model " + type, files(type), model.children()).text(4);
@@ -776,9 +925,9 @@ final class ItemModels {
             double[] p = mesh.vertices.get(i);
             mesh.vertices.set(i, new double[]{(p[0] - c[0]) * resize[0], (p[1] - floor) * resize[1], (p[2] - c[2]) * resize[2]});
         }
-        mesh.orientPieces(outward);
+        mesh.windFromGame(outward);
         write(mesh, name, media);
-        return new ZomboidItems.Block("model " + name, files(name), java.util.List.of()).text(4);
+        return new ZomboidItems.Block("model " + name, files(name), List.of()).text(4);
     }
 
     private static Map<String, String> files(String name) {

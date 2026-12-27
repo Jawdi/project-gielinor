@@ -23,8 +23,9 @@ import javax.imageio.ImageIO;
  *
  * The texture is then painted: each face's triangle in its colour, the
  * faces underneath first (a sole is seldom seen, and shares the foot's place
- * on the texture with the boot's sides), then larger faces before smaller,
- * so small details (a belt, a button) show over them.
+ * on the texture with the boot's sides), then those inside others (the shorts
+ * some skirts have under them share the skirt's), then larger faces before
+ * smaller, so small details (a belt, a button) show over them.
  */
 final class GarmentLayout {
     /** The texture's size, as Zomboid's body texture and its masks are. */
@@ -34,12 +35,15 @@ final class GarmentLayout {
 
     private final Skeleton body;
     private final Mesh mesh;
+    /** Whether faces' normals point out of the garment, by the way it's wound. */
+    private final boolean outward;
     /** Each face's corners' texture coordinates. */
     private final double[][][] uvs;
 
-    GarmentLayout(Skeleton body, Mesh mesh, Bound[] bounds) {
+    GarmentLayout(Skeleton body, Mesh mesh, Bound[] bounds, boolean outward) {
         this.body = body;
         this.mesh = mesh;
+        this.outward = outward;
         int n = mesh.faces.size();
         Skeleton.Spot[] spots = new Skeleton.Spot[mesh.vertices.size()];
         for (int[] face : mesh.faces) {
@@ -87,10 +91,9 @@ final class GarmentLayout {
 
     /**
      * Paints the garment's texture: every face's triangle in its colour
-     * (`colourOf` a face, as RGB), undersides first, then larger faces before
-     * smaller, after a ground of the
-     * colour covering the most of it so the faces' edges never meet bare
-     * texture.
+     * (`colourOf` a face, as RGB), undersides first, then those inside
+     * others, then larger faces before smaller, after a ground of the colour
+     * covering the most of it so the faces' edges never meet bare texture.
      */
     void paint(Path png, java.util.function.IntUnaryOperator colourOf) throws IOException {
         int n = mesh.faces.size();
@@ -103,13 +106,14 @@ final class GarmentLayout {
             area[f] = Math.abs((t[1][0] - t[0][0]) * (t[2][1] - t[0][1]) - (t[2][0] - t[0][0]) * (t[1][1] - t[0][1])) / 2;
             coverByColour.merge(colourOf.applyAsInt(f), area[f], Double::sum);
         }
-        // Undersides (a shoe's sole, a hem's bottom) first, so where a garment's
-        // faces share a place on the body's texture the faces seen win it.
-        boolean[] under = new boolean[n];
+        // Undersides (a shoe's sole, a hem's bottom) first and what's inside
+        // next, so where a garment's faces share a place on the body's
+        // texture the faces seen win it.
+        int[] rank = new int[n];
         for (int f = 0; f < n; f++) {
-            under[f] = mesh.normal(f)[1] < -UNDERSIDE;
+            rank[f] = mesh.normal(f)[1] < -UNDERSIDE ? 0 : inside(f) ? 1 : 2;
         }
-        java.util.Arrays.sort(order, Comparator.<Integer>comparingInt(f -> under[f] ? 0 : 1).thenComparingDouble(f -> -area[f]));
+        java.util.Arrays.sort(order, Comparator.<Integer>comparingInt(f -> rank[f]).thenComparingDouble(f -> -area[f]));
         int ground = coverByColour.entrySet().stream().max(java.util.Map.Entry.comparingByValue()).map(java.util.Map.Entry::getKey).orElse(0);
         BufferedImage image = new BufferedImage(SIZE, SIZE, BufferedImage.TYPE_INT_RGB);
         for (int y = 0; y < SIZE; y++) {
@@ -121,6 +125,48 @@ final class GarmentLayout {
             fill(image, uvs[f], colourOf.applyAsInt(f));
         }
         ImageIO.write(image, "png", png.toFile());
+    }
+
+    /** How far out (in metres) a face covering another may be. */
+    private static final double COVERED_WITHIN = 0.12;
+
+    /** Whether a face is inside the garment: straight out from its middle is the inner side of another. */
+    private boolean inside(int face) {
+        double[] out = mesh.normal(face);
+        if (!outward) {
+            out = ModelExporter.scale(out, -1);
+        }
+        double[] middle = new double[3];
+        for (int v : mesh.faces.get(face)) {
+            middle = ModelExporter.add(middle, ModelExporter.scale(mesh.vertices.get(v), 1 / 3.0));
+        }
+        for (int f = 0; f < mesh.faces.size(); f++) {
+            double facing = ModelExporter.dot(mesh.normal(f), out) * (outward ? 1 : -1);
+            if (f != face && facing > 0.1) {
+                double t = hit(middle, out, mesh.faces.get(f));
+                if (t > 1e-4 && t < COVERED_WITHIN) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** How far along `along` from `from` a face is met, or -1 if it isn't (Moller and Trumbore's way). */
+    private double hit(double[] from, double[] along, int[] face) {
+        double[] a = mesh.vertices.get(face[0]);
+        double[] ab = ModelExporter.sub(mesh.vertices.get(face[1]), a);
+        double[] ac = ModelExporter.sub(mesh.vertices.get(face[2]), a);
+        double[] p = ModelExporter.cross(along, ac);
+        double det = ModelExporter.dot(ab, p);
+        if (Math.abs(det) < 1e-12) {
+            return -1;
+        }
+        double[] s = ModelExporter.sub(from, a);
+        double u = ModelExporter.dot(s, p) / det;
+        double[] q = ModelExporter.cross(s, ab);
+        double v = ModelExporter.dot(along, q) / det;
+        return u < 0 || v < 0 || u + v > 1 ? -1 : ModelExporter.dot(ac, q) / det;
     }
 
     /** Fills a triangle given in texture coordinates, a pixel wider all round so filtering finds its colour. */

@@ -9,9 +9,15 @@
 -- As Zomboid's clothing masks the body it covers, Gielinor clothes take the
 -- place of the body regions they cover (a top the torso and arms, a
 -- sleeveless one the torso, trousers the legs, shoes the feet), so nothing
--- beneath pokes through. What a garment leaves bare (a forearm below a short
--- sleeve, a neckline) is a body piece of its own, worn with it in the
--- wearer's skin (GielinorKits.bare).
+-- beneath pokes through. What a garment or a piece of armour leaves bare (a
+-- forearm below a short sleeve, a face in an open helm) is a body piece of
+-- its own, worn with it in the wearer's skin (GielinorKits.bare). So are
+-- gloves, in the pose of the hands in them (GielinorKits.gloves).
+--
+-- A helm likewise takes the place of the head, the jaw or the hair, as the
+-- game's do (GielinorKits.masks). The piece it hides gives way to a stand-in
+-- that shows nothing, so the body keeps which face it has for when the helm
+-- comes off.
 --
 -- A look is what the game's character designer picks:
 -- { type = "A" or "B", kits = { hair, jaw, torso, arms, legs, feet = kit id },
@@ -22,6 +28,7 @@
 -- A piece's texture choice (counting from 0) is its colour.
 
 require "Gielinor_Kits"
+require "Gielinor_BodySlot"
 
 GielinorBody = GielinorBody or {}
 
@@ -41,11 +48,23 @@ GielinorBody.OPTIONAL = {torso = true, arms = true, legs = true, feet = true}
 
 local PIECE_PREFIX = "Gielinor.Gielinor"
 local BODY_PREFIX = "Gielinor.GielinorBody"
+-- The piece every body has, whatever it wears: it shows nothing, and says
+-- (by its last letter and its colour) the body's type and skin.
+local MARK_PREFIX = "Gielinor.GielinorBodyMark_"
+-- The parts of a face, the covered regions that hide each, and what its
+-- stand-in's type ends in.
+local FACE = {
+    {prefix = "Gielinor.GielinorHead_", hiddenBy = {"head"}},
+    {prefix = "Gielinor.GielinorHair_", hiddenBy = {"head", "hair"}},
+    {prefix = "Gielinor.GielinorChin_", hiddenBy = {"jaw"}},
+    {prefix = "Gielinor.GielinorBeard_", hiddenBy = {"jaw", "beard"}},
+}
+local HIDDEN = "_Hidden"
 
 --- Whether the content pack has Gielinor bodies to make anyone of.
 function GielinorBody.available()
     return GielinorKits ~= nil and GielinorKits.A ~= nil and type(GielinorKits.A.body) == "table"
-        and GielinorKits.colours ~= nil and GielinorKits.bare ~= nil
+        and GielinorKits.colours ~= nil and GielinorKits.bare ~= nil and GielinorKits.gloves ~= nil
 end
 
 --- A body type's default look.
@@ -124,6 +143,22 @@ function GielinorBody.cover(covered, itemType, itemVisual)
     return covered
 end
 
+--- The type a piece of a face shows as with `covered` regions covered: its
+--- own, or its stand-in's. Nil for any other piece.
+local function faceType(itemType, covered)
+    for _, part in ipairs(FACE) do
+        if itemType and luautils.stringStarts(itemType, part.prefix) then
+            local own = luautils.stringEnds(itemType, HIDDEN) and string.sub(itemType, 1, -#HIDDEN - 1) or itemType
+            for _, region in ipairs(part.hiddenBy) do
+                if covered[region] then
+                    return own .. HIDDEN
+                end
+            end
+            return own
+        end
+    end
+end
+
 --- What a character holds: { right = whether its primary hand holds
 --- something, left = its secondary }.
 function GielinorBody.held(character)
@@ -136,8 +171,13 @@ end
 --- empty one as the game holds it.
 function GielinorBody.handsPiece(type, held)
     local kits = GielinorKits[type]
-    local key = (held and held.right and "R" or "") .. (held and held.left and "L" or "")
+    local key = GielinorBody.handsPose(held)
     return key ~= "" and kits.holding and kits.holding[key] or kits.body.hands
+end
+
+--- The pose of hands holding `held` ("", "R", "L" or "RL").
+function GielinorBody.handsPose(held)
+    return (held and held.right and "R" or "") .. (held and held.left and "L" or "")
 end
 
 --- Every pose of a body type's hands.
@@ -156,7 +196,10 @@ function GielinorBody.bodyPieces(look, covered)
     local kits = GielinorKits[look.type]
     local skin = (look.colours.skin or 1) - 1
     local hair = (look.colours.hair or 1) - 1
-    local out = {}
+    local out = {{MARK_PREFIX .. look.type, skin}}
+    local function face(itemType, choice)
+        table.insert(out, {faceType(itemType, covered), choice})
+    end
     for _, region in ipairs(GielinorBody.REGIONS) do
         if kits.body[region] and not covered[region] then
             table.insert(out, {kits.body[region], skin})
@@ -164,13 +207,13 @@ function GielinorBody.bodyPieces(look, covered)
     end
     local style = look.kits.hair and find(look.type, "hair", look.kits.hair)
     if style then
-        if style.head then table.insert(out, {style.head, skin}) end
-        if style.hair then table.insert(out, {style.hair, hair}) end
+        if style.head then face(style.head, skin) end
+        if style.hair then face(style.hair, hair) end
     end
     local jaw = look.kits.jaw and find(look.type, "jaw", look.kits.jaw)
     if jaw then
-        if jaw.chin then table.insert(out, {jaw.chin, skin}) end
-        if jaw.beard then table.insert(out, {jaw.beard, hair}) end
+        if jaw.chin then face(jaw.chin, skin) end
+        if jaw.beard then face(jaw.beard, hair) end
     end
     return out
 end
@@ -224,8 +267,18 @@ function GielinorBody.layBody(visual, look, covered)
     visual:setBeardModel("")
 end
 
+--- The body type a hairstyle's kit is for.
+local function typeOfHair(id)
+    for _, type in ipairs({"A", "B"}) do
+        if find(type, "hair", id) then
+            return type
+        end
+    end
+end
+
 --- A human visual's Gielinor body type and skin choice (from 0), or nil if
---- it has no Gielinor body.
+--- it has no Gielinor body. A body made before they carried a mark (see
+--- MARK_PREFIX), and wearing something over every part, goes by its head.
 function GielinorBody.bodyOf(visual)
     local body = visual:getBodyVisuals()
     for i = 0, body:size() - 1 do
@@ -234,6 +287,91 @@ function GielinorBody.bodyOf(visual)
             return string.sub(itemType, -1), body:get(i):getTextureChoice()
         end
     end
+    for i = 0, body:size() - 1 do
+        local itemType = body:get(i):getItemType()
+        local kit = itemType and string.match(itemType, "GielinorHead_(%d+)")
+        local type = kit and typeOfHair(tonumber(kit))
+        if type then
+            return type, body:get(i):getTextureChoice()
+        end
+    end
+end
+
+--- Whether a worn item (its type and visual) is armour or a robe over the
+--- top: one of the game's that covers the torso.
+local function isOverTop(itemType, itemVisual)
+    if GielinorBody.clothingKind(itemType) then
+        return false
+    end
+    local name = itemVisual and itemVisual:getClothingItemName()
+    if not name or not luautils.stringStarts(name, "Gielinor_") then
+        return false
+    end
+    for _, region in ipairs(GielinorKits.masks[name] or {}) do
+        if region == "torso" then
+            return true
+        end
+    end
+    return false
+end
+
+--- The body piece of the sleeves of a top (by item type) alone, or nil if it
+--- has none.
+local function sleevesOf(topType)
+    local id = tonumber(string.match(topType, "_(%d+)$"))
+    for _, type in ipairs({"A", "B"}) do
+        local sleeves = GielinorKits[type].sleeves
+        if sleeves and sleeves[id] then
+            return sleeves[id]
+        end
+    end
+end
+
+--- The pieces laid on for what's worn, by type, with their colours: the bare
+--- skin of each thing seen, the sleeves of a top whose torso is under
+--- armour, and gloves. Marks the regions they and everything worn cover in
+--- `covered`.
+local function wornPieces(worn, held, skin, covered)
+    local pieces = {}
+    local function add(itemType, choice)
+        pieces[itemType] = choice
+        local bare = GielinorKits.bare[itemType]
+        if bare then
+            pieces[bare] = skin
+        end
+    end
+    local over = false
+    for _, w in ipairs(worn) do
+        over = over or isOverTop(w[1], w[2])
+    end
+    local top
+    for _, w in ipairs(worn) do
+        local gloves = GielinorKits.gloves and GielinorKits.gloves[w[1]]
+        if over and GielinorBody.clothingKind(w[1]) == "top" then
+            top = w
+        else
+            GielinorBody.cover(covered, w[1], w[2])
+            if gloves then
+                for _, piece in ipairs(gloves[GielinorBody.handsPose(held)]) do
+                    pieces[piece] = string.find(piece, "Bare_", 1, true) and skin or 0
+                end
+            elseif GielinorKits.bare[w[1]] then
+                pieces[GielinorKits.bare[w[1]]] = skin
+            end
+        end
+    end
+    local sleeves = top and not covered.arms and sleevesOf(top[1])
+    if sleeves then
+        add(sleeves, math.max(top[2]:getTextureChoice(), 0))
+        covered.arms = true
+    end
+    return pieces
+end
+
+--- Whether a body piece is one of those wornPieces lays on.
+local function isWornPiece(itemType)
+    return itemType ~= nil and (string.find(itemType, "Bare_", 1, true) or string.find(itemType, "GielinorSleeves_", 1, true)
+        or string.find(itemType, "GielinorGloves_", 1, true)) ~= nil
 end
 
 --- Shows or hides a Gielinor body's regions to suit what it wears, and
@@ -248,23 +386,31 @@ function GielinorBody.fitClothes(visual, worn, held)
     end
     skin = math.max(skin or 0, 0)
     local changed = false
-    local covered = {}
-    local bare = {}
-    for _, w in ipairs(worn) do
-        GielinorBody.cover(covered, w[1], w[2])
-        if GielinorBody.clothingKind(w[1]) then
-            local piece = GielinorKits.bare[w[1]]
-            if piece then
-                bare[piece] = true
-            end
+    local function lay(itemType, choice)
+        local added = visual:addBodyVisualFromItemType(itemType)
+        if added then
+            added:setTextureChoice(choice)
+            changed = true
         end
     end
-    -- The bare skin of clothes no longer worn goes, that of clothes worn comes.
+    local covered = {}
+    local pieces = wornPieces(worn, held, skin, covered)
+    if not visual:hasBodyVisualFromItemType(MARK_PREFIX .. type) then
+        lay(MARK_PREFIX .. type, skin)
+    end
+    -- What was laid on for clothes no longer worn goes, and what's needed for
+    -- those worn comes. A face's parts turn into their stand-ins and back.
     local body = visual:getBodyVisuals()
     local gone = {}
+    local come = {}
     for i = 0, body:size() - 1 do
         local itemType = body:get(i):getItemType()
-        if itemType and string.find(itemType, "Bare_", 1, true) and not bare[itemType] then
+        local choice = math.max(body:get(i):getTextureChoice(), 0)
+        local face = faceType(itemType, covered)
+        if face and face ~= itemType then
+            table.insert(gone, itemType)
+            table.insert(come, {face, choice})
+        elseif isWornPiece(itemType) and pieces[itemType] ~= choice then
             table.insert(gone, itemType)
         end
     end
@@ -272,13 +418,12 @@ function GielinorBody.fitClothes(visual, worn, held)
         visual:removeBodyVisualFromItemType(itemType)
         changed = true
     end
-    for itemType in pairs(bare) do
+    for _, piece in ipairs(come) do
+        lay(piece[1], piece[2])
+    end
+    for itemType, choice in pairs(pieces) do
         if not visual:hasBodyVisualFromItemType(itemType) then
-            local added = visual:addBodyVisualFromItemType(itemType)
-            if added then
-                added:setTextureChoice(skin)
-            end
-            changed = true
+            lay(itemType, choice)
         end
     end
     local kits = GielinorKits[type]
@@ -300,11 +445,7 @@ function GielinorBody.fitClothes(visual, worn, held)
                 visual:removeBodyVisualFromItemType(itemType)
                 changed = true
             elseif not covered[region] and not shown then
-                local added = visual:addBodyVisualFromItemType(itemType)
-                if added then
-                    added:setTextureChoice(skin)
-                end
-                changed = true
+                lay(itemType, skin)
             end
         end
     end

@@ -79,6 +79,17 @@ final class Wardrobe {
         {45, 296, 56, 61, 67, 70, 79},
     };
 
+    /** A body type's default kits (0 for A, 1 for B). */
+    static List<Integer> defaultKits(int type) {
+        List<Integer> out = new ArrayList<>();
+        for (int kit : DEFAULT_KITS[type]) {
+            if (kit >= 0) {
+                out.add(kit);
+            }
+        }
+        return out;
+    }
+
     /**
      * A region of the body, which the clothes covering it hide (as Zomboid's
      * clothing masks its body): its name, and for each body type the designer
@@ -113,9 +124,6 @@ final class Wardrobe {
     /** The briefs' colour on each body type: body type B's match her fur top. */
     private static final int[] UNDERWEAR = {0xD8D2C4, ModelExporter.rgb(5772)};
 
-    /** How far clothes sit out from the body, and the body in from Zomboid's skeleton line, in metres. */
-    private static final double CLOTHES_OUT = 0.004;
-
     private static final String MODULE = Main.MODULE;
 
     /**
@@ -149,10 +157,16 @@ final class Wardrobe {
 
     /**
      * Writes the body, its parts and the clothes, their palettes' textures,
-     * and the mod's list of them (`lua/shared/Gielinor_Kits.lua`). Returns
-     * their item script.
+     * and the mod's list of them (`lua/shared/Gielinor_Kits.lua`), with the
+     * body pieces of the worn items already written (their bare skin, and
+     * gloves in each pose). Returns their item script.
      */
     static String write(ItemModels models, Path media, Path zomboid) throws IOException {
+        return write(models, models.selectableKits(), media, zomboid);
+    }
+
+    /** The same, of these of the designer's kits. */
+    static String write(ItemModels models, List<KitDefinition> choices, Path media, Path zomboid) throws IOException {
         Path masks = zomboid.resolve("media/textures/BloodTextures");
         SharedPalette skin = new SharedPalette("GielinorSkin", 1, masks);
         SharedPalette hair = new SharedPalette("GielinorHair", 2, masks);
@@ -161,7 +175,7 @@ final class Wardrobe {
 
         StringBuilder script = new StringBuilder("module " + MODULE + "\n{\n    imports\n    {\n        Base\n    }\n");
         Map<Integer, List<KitDefinition>> byPart = new LinkedHashMap<>();
-        for (KitDefinition kit : models.selectableKits()) {
+        for (KitDefinition kit : choices) {
             if (kit.bodyPartId >= 0 && kit.bodyPartId < 14) {
                 byPart.computeIfAbsent(kit.bodyPartId, k -> new ArrayList<>()).add(kit);
             }
@@ -174,20 +188,17 @@ final class Wardrobe {
         for (int type = 0; type < 2; type++) {
             String t = type == 0 ? "A" : "B";
             int base = type * 7;
-            models.fitting(type, false);
-            List<Integer> defaults = new ArrayList<>();
-            for (int kit : DEFAULT_KITS[type]) {
-                if (kit >= 0) {
-                    defaults.add(kit);
-                }
-            }
-            double crown = models.kitCrown(defaults);
+            models.fitting(type);
+            double crown = models.playerCrown(type);
             lua.append("    ").append(t).append(" = {\n");
 
             // The body, region by region, in skin, smooth shaded so it doesn't
             // read as cloth. Body type B's fur keeps its colours; anything else
             // on a body (cuffs and the like on body type A's kits) is skin.
             int underwear = SharedPalette.fixed(UNDERWEAR[type]);
+            // Every body has this, whatever hides the rest of it, to say what
+            // type and skin it is.
+            script.append(empty(models, "GielinorBodyMark_" + t, skin, SKIN, media));
             lua.append("        body = {\n");
             StringBuilder holding = new StringBuilder();
             // The hands in each pose: holding nothing, or something in the
@@ -203,11 +214,9 @@ final class Wardrobe {
                 String held = pose.getValue();
                 String name = "GielinorBody" + capital(region.name()) + held + "_" + t;
                 models.gripping(held.contains("R"), held.contains("L"));
-                boolean legsRegion = region.name().equals("legs");
-                boolean cutBriefs = legsRegion;
+                boolean cutBriefs = region.name().equals("legs");
                 double[] cuts = cutBriefs ? new double[]{UNDERWEAR_FROM, UNDERWEAR_TO} : new double[0];
-                models.fitting(type, legsRegion || region.name().equals("feet"));
-                if (models.exportWardrobe(name, region.kits()[type], region.pieces()[type], crown, 0, skin, SKIN.offered,
+                if (models.exportWardrobe(name, region.kits()[type], region.pieces()[type], crown, skin, SKIN.offered,
                         (source, rgb, height, across) -> {
                             if (cutBriefs && height >= UNDERWEAR_FROM && height < UNDERWEAR_TO && across < UNDERWEAR_ACROSS) {
                                 return underwear;
@@ -225,28 +234,27 @@ final class Wardrobe {
             models.gripping(false, false);
             lua.append("        },\n");
             lua.append("        holding = {\n").append(holding).append("        },\n");
-            models.fitting(type, false);
 
             // Heads and hair, one pair per hairstyle.
             lua.append("        hair = {\n");
             for (KitDefinition kit : byPart.getOrDefault(base + HAIR_PART, List.of())) {
                 String head = "GielinorHead_" + kit.getId();
                 String hairName = "GielinorHair_" + kit.getId();
-                boolean hasHead = models.exportWardrobe(head, new int[]{kit.getId()}, new int[0], crown, 0, skin, SKIN.offered,
+                boolean hasHead = models.exportWardrobe(head, new int[]{kit.getId()}, new int[0], crown, skin, SKIN.offered,
                     (source, rgb, height, across) -> isHair(source) ? -1 : source == SKIN.source ? SharedPalette.shade(0) : SharedPalette.fixed(rgb),
                     true, new double[0], media);
-                boolean hasHair = models.exportWardrobe(hairName, new int[]{kit.getId()}, crown, 0.002, hair, HAIR.offered,
+                boolean hasHair = models.exportWardrobe(hairName, new int[]{kit.getId()}, crown, hair, HAIR.offered,
                     (source, rgb, height, across) -> hairShade(source), media);
                 if (!hasHead && !hasHair) {
                     continue;
                 }
                 lua.append("            { kit = ").append(kit.getId());
                 if (hasHead) {
-                    script.append(item(head, "Gielinor head", null));
+                    script.append(item(head, "Gielinor head", null)).append(hidden(models, head, skin, SKIN, media));
                     lua.append(", head = \"").append(MODULE).append('.').append(head).append('"');
                 }
                 if (hasHair) {
-                    script.append(item(hairName, "Gielinor hair", null));
+                    script.append(item(hairName, "Gielinor hair", null)).append(hidden(models, hairName, hair, HAIR, media));
                     lua.append(", hair = \"").append(MODULE).append('.').append(hairName).append('"');
                 }
                 lua.append(" },\n");
@@ -259,20 +267,20 @@ final class Wardrobe {
             for (KitDefinition kit : byPart.getOrDefault(base + JAW_PART, List.of())) {
                 String chin = "GielinorChin_" + kit.getId();
                 String beard = "GielinorBeard_" + kit.getId();
-                boolean hasChin = models.exportWardrobe(chin, new int[]{kit.getId()}, crown, 0, skin, SKIN.offered,
+                boolean hasChin = models.exportWardrobe(chin, new int[]{kit.getId()}, crown, skin, SKIN.offered,
                     (source, rgb, height, across) -> isHair(source) ? -1 : source == SKIN.source ? SharedPalette.shade(0) : SharedPalette.fixed(rgb), media);
-                boolean hasBeard = models.exportWardrobe(beard, new int[]{kit.getId()}, crown, 0.002, hair, HAIR.offered,
+                boolean hasBeard = models.exportWardrobe(beard, new int[]{kit.getId()}, crown, hair, HAIR.offered,
                     (source, rgb, height, across) -> hairShade(source), media);
                 if (!hasChin && !hasBeard) {
                     continue;
                 }
                 lua.append("            { kit = ").append(kit.getId());
                 if (hasChin) {
-                    script.append(item(chin, "Gielinor chin", null));
+                    script.append(item(chin, "Gielinor chin", null)).append(hidden(models, chin, skin, SKIN, media));
                     lua.append(", chin = \"").append(MODULE).append('.').append(chin).append('"');
                 }
                 if (hasBeard) {
-                    script.append(item(beard, "Gielinor beard", null));
+                    script.append(item(beard, "Gielinor beard", null)).append(hidden(models, beard, hair, HAIR, media));
                     lua.append(", beard = \"").append(MODULE).append('.').append(beard).append('"');
                 }
                 lua.append(" },\n");
@@ -293,7 +301,7 @@ final class Wardrobe {
                 for (int sleeves : sleeveIds) {
                     String name = "GielinorTop_" + torso.getId() + "_" + sleeves;
                     int[] kits = sleeves == 0 ? new int[]{torso.getId()} : new int[]{torso.getId(), sleeves};
-                    if (garment(models, name, kits, crown, CLOTHES_OUT, TORSO, skin, script, bare, media)) {
+                    if (garment(models, name, kits, crown, TORSO, skin, script, bare, media)) {
                         String style = STYLE_NAMES.getOrDefault(torso.getId(), type == 0 ? "Shirt" : "Top");
                         String topName = sleeves == 0 ? "Sleeveless " + style.toLowerCase() : style;
                         script.append(item(name, topName, sleeves == 0 ? CLOTHES_VEST : CLOTHES_TOP));
@@ -305,13 +313,24 @@ final class Wardrobe {
             }
             lua.append("        },\n");
 
+            // Sleeves alone, for a chainbody and the like worn over a top: it
+            // covers the torso and leaves the sleeves, as in the game.
+            lua.append("        sleeves = {\n");
+            for (KitDefinition kit : arms) {
+                String name = "GielinorSleeves_" + kit.getId();
+                if (garment(models, name, new int[]{kit.getId()}, crown, TORSO, skin, script, bare, media)) {
+                    script.append(item(name, "Gielinor sleeves", null));
+                    lua.append("            [").append(kit.getId()).append("] = \"").append(MODULE).append('.').append(name).append("\",\n");
+                }
+            }
+            lua.append("        },\n");
+
             // Trousers and shoes.
-            models.fitting(type, true);
             lua.append("        legs = {\n");
             for (KitDefinition kit : byPart.getOrDefault(base + LEGS_PART, List.of())) {
                 String name = "GielinorTrousers_" + kit.getId();
                 LegShape shape = new LegShape();
-                if (garment(models, name, new int[]{kit.getId()}, crown, CLOTHES_OUT, LEGS, skin, script, bare, media, shape)) {
+                if (garment(models, name, new int[]{kit.getId()}, crown, LEGS, skin, script, bare, media, shape)) {
                     script.append(item(name, STYLE_NAMES.getOrDefault(kit.getId(), shape.name()), CLOTHES_TROUSERS));
                     lua.append("            { kit = ").append(kit.getId()).append(", item = \"").append(MODULE).append('.').append(name).append("\" },\n");
                     counted++;
@@ -323,15 +342,34 @@ final class Wardrobe {
                 String name = "GielinorShoes_" + kit.getId();
                 // The game's two styles, basic and elven, in that order.
                 String shoeName = shoes.indexOf(kit) == 0 ? "Boots" : "Elven boots";
-                if (garment(models, name, new int[]{kit.getId()}, crown, CLOTHES_OUT + 0.002, FEET, skin, script, bare, media)) {
+                if (garment(models, name, new int[]{kit.getId()}, crown, FEET, skin, script, bare, media)) {
                     script.append(item(name, shoeName, CLOTHES_SHOES));
                     lua.append("            { kit = ").append(kit.getId()).append(", item = \"").append(MODULE).append('.').append(name).append("\" },\n");
                     counted++;
                 }
             }
             lua.append("        },\n    },\n");
-            models.fitting(-1, false);
+            models.fitting(-1);
         }
+
+        // What worn items leave bare, in the wearer's skin, and gloves in
+        // each pose of the hands.
+        for (String piece : models.writeBareSkin(skin, SKIN.offered, media)) {
+            script.append(item(piece, "Gielinor body", null));
+        }
+        models.bareOf.forEach((type, piece) -> bare.append("        [\"").append(MODULE).append('.').append(type).append("\"] = \"")
+            .append(MODULE).append('.').append(piece).append("\",\n"));
+        StringBuilder gloves = new StringBuilder();
+        models.gloves.forEach((type, poses) -> {
+            gloves.append("        [\"").append(MODULE).append('.').append(type).append("\"] = {\n");
+            poses.forEach((pose, pieces) -> {
+                script.append(item(pieces.get(0), "Gielinor gloves", null));
+                gloves.append("            [\"").append(pose).append("\"] = {");
+                pieces.forEach(piece -> gloves.append('"').append(MODULE).append('.').append(piece).append("\", "));
+                gloves.append("},\n");
+            });
+            gloves.append("        },\n");
+        });
 
         // Each body type's default look.
         lua.append("    defaults = {\n");
@@ -349,6 +387,7 @@ final class Wardrobe {
         // The colours as the game's client shows them: each choice's colour
         // and its second shade (the first again where there's none).
         lua.append("    bare = {\n").append(bare).append("    },\n");
+        lua.append("    gloves = {\n").append(gloves).append("    },\n");
         lua.append("    skins = ").append(SKIN.offered).append(",\n");
         lua.append("    masks = {\n").append(masks(zomboid.resolve("media"), media)).append("    },\n");
         lua.append("    colours = {\n");
@@ -380,9 +419,9 @@ final class Wardrobe {
         }
     }
 
-    private static boolean garment(ItemModels models, String name, int[] kits, double crown, double push, BodyColour colour,
+    private static boolean garment(ItemModels models, String name, int[] kits, double crown, BodyColour colour,
             SharedPalette skin, StringBuilder script, StringBuilder bare, Path media) throws IOException {
-        return garment(models, name, kits, crown, push, colour, skin, script, bare, media, null);
+        return garment(models, name, kits, crown, colour, skin, script, bare, media, null);
     }
 
     /**
@@ -391,14 +430,14 @@ final class Wardrobe {
      * notes the piece in `bare` and its item in `script`. `shape`, if given,
      * sees where its cloth reaches. Returns whether it has any cloth.
      */
-    private static boolean garment(ItemModels models, String name, int[] kits, double crown, double push, BodyColour colour,
+    private static boolean garment(ItemModels models, String name, int[] kits, double crown, BodyColour colour,
             SharedPalette skin, StringBuilder script, StringBuilder bare, Path media, LegShape shape) throws IOException {
         int[][] choices = new int[colour.offered()][];
         for (int i = 0; i < choices.length; i++) {
             choices[i] = colour.shades(i);
         }
         String skinName = name.replaceFirst("_", "Bare_");
-        boolean written = models.exportGarment(name, skinName, kits, crown, push, (source, rgb, height, across) -> {
+        boolean written = models.exportGarment(name, skinName, kits, crown, (source, rgb, height, across) -> {
             if (source == SKIN.source) {
                 return ItemModels.GARMENT_SKIN;
             }
@@ -406,7 +445,7 @@ final class Wardrobe {
                 shape.see(height, across);
             }
             return clothing(source, rgb, colour);
-        }, choices, skin, SKIN.offered, () -> shape != null && shape.skirt(), media);
+        }, choices, skin, SKIN.offered, media);
         if (written && models.wroteSkin(skinName, media)) {
             script.append(item(skinName, "Gielinor body", null));
             bare.append("        [\"").append(MODULE).append('.').append(name).append("\"] = \"")
@@ -430,11 +469,6 @@ final class Wardrobe {
             if (height < 0.33 && across < 0.02) {
                 joined = true;
             }
-        }
-
-        /** Whether it's a skirt: its legs joined below the knee. */
-        boolean skirt() {
-            return joined;
         }
 
         String name() {
@@ -463,14 +497,20 @@ final class Wardrobe {
      * Zomboid's body it masks, Zomboid's and the content pack's alike: so a
      * Gielinor body hides under a jacket, a platebody or boots as Zomboid's
      * does. A region goes only if all of it is masked (both arms, say).
+     *
+     * The hair and the beard go by the hat category, which says whether a
+     * hat hides Zomboid's. One of the game's that hides the hair takes the
+     * place of the whole head but the jaw, and one that hides the jaw takes
+     * the chin with the beard, as the game's own models of them are made.
      */
     private static String masks(Path zomboidMedia, Path media) throws IOException {
-        // Zomboid's mask parts: 1 torso, 3 and 5 the arms, 4 and 6 the hands,
+        // Zomboid's mask parts: 0 the head, 1 torso, 3 and 5 the arms, 4 and 6 the hands,
         // 7 and 9 the legs, 8 and 10 the feet, 12 and 13 chest and waist.
-        int[][] parts = {{1}, {3, 5}, {4, 6}, {7, 9}, {8, 10}, {12, 13}};
-        String[] regions = {"torso", "arms", "hands", "legs", "feet", "torso"};
+        int[][] parts = {{1}, {3, 5}, {4, 6}, {7, 9}, {8, 10}, {12, 13}, {0}, {0}};
+        String[] regions = {"torso", "arms", "hands", "legs", "feet", "torso", "head", "jaw"};
         java.util.Map<String, java.util.Set<String>> hidden = new java.util.TreeMap<>();
         java.util.regex.Pattern mask = java.util.regex.Pattern.compile("<m_Masks>(\\d+)</m_Masks>");
+        java.util.regex.Pattern hat = java.util.regex.Pattern.compile("<m_HatCategory>([^<]+)</m_HatCategory>");
         for (Path dir : List.of(zomboidMedia.resolve("clothing/clothingItems"), media.resolve("clothing/clothingItems"))) {
             if (!Files.isDirectory(dir)) {
                 continue;
@@ -482,9 +522,22 @@ final class Wardrobe {
                         continue;
                     }
                     java.util.Set<Integer> masked = new java.util.HashSet<>();
-                    java.util.regex.Matcher m = mask.matcher(Files.readString(file, StandardCharsets.UTF_8));
+                    String text = Files.readString(file, StandardCharsets.UTF_8);
+                    java.util.regex.Matcher m = mask.matcher(text);
                     while (m.find()) {
                         masked.add(Integer.parseInt(m.group(1)));
+                    }
+                    java.util.Set<String> hides = new java.util.TreeSet<>();
+                    java.util.regex.Matcher h = hat.matcher(text);
+                    if (h.find()) {
+                        boolean own = fileName.startsWith("Gielinor");
+                        String category = h.group(1).trim().toLowerCase(java.util.Locale.ROOT);
+                        if (!category.isEmpty() && !category.equals("nobeard")) {
+                            hides.add(own ? "head" : "hair");
+                        }
+                        if (category.contains("nobeard")) {
+                            hides.add(own ? "jaw" : "beard");
+                        }
                     }
                     for (int i = 0; i < parts.length; i++) {
                         boolean all = true;
@@ -492,8 +545,11 @@ final class Wardrobe {
                             all &= masked.contains(part);
                         }
                         if (all) {
-                            hidden.computeIfAbsent(fileName.substring(0, fileName.length() - 4), k -> new java.util.TreeSet<>()).add(regions[i]);
+                            hides.add(regions[i]);
                         }
+                    }
+                    if (!hides.isEmpty()) {
+                        hidden.put(fileName.substring(0, fileName.length() - 4), hides);
                     }
                 }
             }
@@ -524,6 +580,21 @@ final class Wardrobe {
             out.append(out.length() == 0 ? "" : ", ").append(kit.getId());
         }
         return out.toString();
+    }
+
+    /**
+     * The stand-in for a head, hair, chin or beard while a hat hides it: a
+     * body piece that shows nothing, but keeps which piece it stands for (and
+     * its colour) with the body until the hat comes off. Returns its item.
+     */
+    private static String hidden(ItemModels models, String piece, SharedPalette palette, BodyColour colour, Path media) throws IOException {
+        return empty(models, piece + "_Hidden", palette, colour, media);
+    }
+
+    /** A body piece that shows nothing, in as many colours as `palette` comes in. Returns its item. */
+    private static String empty(ItemModels models, String name, SharedPalette palette, BodyColour colour, Path media) throws IOException {
+        models.writeEmpty(name, palette, colour.offered(), media);
+        return item(name, "Gielinor body", null);
     }
 
     /** Properties of the clothes, as Zomboid's own long-sleeved shirt, trousers and shoes have them. */

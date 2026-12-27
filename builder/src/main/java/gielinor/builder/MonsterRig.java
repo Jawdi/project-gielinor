@@ -344,7 +344,7 @@ final class MonsterRig {
             look.vertices.set(i, out(look.vertices.get(i)));
             bounds[i] = new Bound(look.vertices.get(i), new String[] {bone(bones.get(look.groups.get(i)))}, new double[] {1});
         }
-        look.orientPieces(outward);
+        look.windFromGame(outward);
         look.writeSkinnedX(file, name, texture, colours, Skeleton.of(frames(), offsets), bounds);
     }
 

@@ -281,10 +281,6 @@ final class ModelExporter {
      * does. `hand` is where the game's player model holds weapons.
      */
     static void alignHeld(Mesh mesh, double[] hand, Mesh template) {
-        // Wind faces the way the template is wound, so the same sides face out.
-        if (Integer.signum(mesh.outwardVote()) != Integer.signum(template.outwardVote())) {
-            mesh.flipWinding();
-        }
         double[] c = centroid(mesh.vertices);
         double[][] axes = principalAxes(mesh.vertices, c);
         double[] e1 = axes[0];

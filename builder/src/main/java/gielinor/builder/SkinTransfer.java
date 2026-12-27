@@ -20,11 +20,20 @@ final class SkinTransfer {
     private static final double MIN_WEIGHT = 0.02;
 
     private final Skeleton skeleton;
+    /** Where the body's vertices are, as it stands to be copied from. */
+    private final List<double[]> vertices;
     /** The body's triangles to copy from. A body has under a few thousand, few enough to check every one. */
     private final List<Integer> faces = new ArrayList<>();
-    /** Copies from the triangles of `skeleton`'s body whose main bone passes `region`. */
+
+    /** Copies from the triangles of `skeleton`'s body in its bind pose whose main bone passes `region`. */
     SkinTransfer(Skeleton skeleton, Predicate<String> region) {
+        this(skeleton, skeleton.bodyVertices, region);
+    }
+
+    /** Copies from the triangles of `skeleton`'s body, its vertices at `vertices`, whose main bone passes `region`. */
+    SkinTransfer(Skeleton skeleton, List<double[]> vertices, Predicate<String> region) {
         this.skeleton = skeleton;
+        this.vertices = vertices;
         for (int f = 0; f < skeleton.bodyFaces.size(); f++) {
             if (region.test(skeleton.mainBone(skeleton.bodyFaces.get(f)))) {
                 faces.add(f);
@@ -95,9 +104,9 @@ final class SkinTransfer {
      */
     private double closest(double[] p, int f, double[] bary) {
         int[] face = skeleton.bodyFaces.get(f);
-        double[] a = skeleton.bodyVertices.get(face[0]);
-        double[] b = skeleton.bodyVertices.get(face[1]);
-        double[] c = skeleton.bodyVertices.get(face[2]);
+        double[] a = vertices.get(face[0]);
+        double[] b = vertices.get(face[1]);
+        double[] c = vertices.get(face[2]);
         double[] ab = ModelExporter.sub(b, a);
         double[] ac = ModelExporter.sub(c, a);
         double[] ap = ModelExporter.sub(p, a);

@@ -47,6 +47,14 @@ final class Mesh {
      * its models: for skin, so a body's faces don't read as panels of cloth.
      */
     boolean smooth;
+    /**
+     * How many of the faces, from the first, a skinned mesh is written with
+     * facing both ways. Zomboid leaves out faces seen from behind, so where a
+     * piece bends open or its open end shows (a sleeve, a skirt's hem, a hip
+     * folded to sit) there'd be a hole through it; with its faces' backs
+     * there, it's the far side of the piece that shows.
+     */
+    int bothSides;
 
     /** Reads the vertices of the first mesh in a text `.X` file (all a template needs). */
     static Mesh readX(Path file) throws IOException {
@@ -175,7 +183,11 @@ final class Mesh {
             }
             corners.add(c);
         }
-        int n = faces.size();
+        for (int i = 0; i < bothSides; i++) {
+            int[] c = corners.get(i);
+            corners.add(new int[]{c[0], c[2], c[1]});
+        }
+        int n = corners.size();
         int count = sources.size();
         StringBuilder out = new StringBuilder(skeleton == null ? "xof 0303txt 0032\n\n" : skeleton.header);
         out.append("Material Gielinor {\n 1.000000;1.000000;1.000000;1.000000;;\n 0.000000;\n 0.000000;0.000000;0.000000;;\n 0.000000;0.000000;0.000000;;\n");
@@ -193,8 +205,9 @@ final class Mesh {
         }
         if (smooth) {
             // One normal a written vertex: its corner's faces' normals summed.
+            // The backs' come after them, the same the other way.
             double[][] sums = new double[vertices.size()][3];
-            for (int i = 0; i < n; i++) {
+            for (int i = 0; i < faces.size(); i++) {
                 double[] nm = normal(i);
                 for (int v : faces.get(i)) {
                     for (int k = 0; k < 3; k++) {
@@ -202,22 +215,24 @@ final class Mesh {
                     }
                 }
             }
-            out.append("\n  MeshNormals {\n   ").append(count).append(";\n");
-            for (int i = 0; i < count; i++) {
-                double[] nm = sums[sources.get(i)];
-                double len = Math.sqrt(nm[0] * nm[0] + nm[1] * nm[1] + nm[2] * nm[2]);
+            int all = bothSides > 0 ? count * 2 : count;
+            out.append("\n  MeshNormals {\n   ").append(all).append(";\n");
+            for (int i = 0; i < all; i++) {
+                double[] nm = sums[sources.get(i % count)];
+                double len = Math.sqrt(nm[0] * nm[0] + nm[1] * nm[1] + nm[2] * nm[2]) * (i < count ? 1 : -1);
                 double[] u = len == 0 ? new double[]{0, 1, 0} : new double[]{nm[0] / len, nm[1] / len, nm[2] / len};
-                out.append("   ").append(f(u[0])).append(';').append(f(u[1])).append(';').append(f(u[2])).append(i == count - 1 ? ";;\n" : ";,\n");
+                out.append("   ").append(f(u[0])).append(';').append(f(u[1])).append(';').append(f(u[2])).append(i == all - 1 ? ";;\n" : ";,\n");
             }
             out.append("   ").append(n).append(";\n");
             for (int i = 0; i < n; i++) {
                 int[] c = corners.get(i);
-                out.append("   3;").append(c[0]).append(',').append(c[1]).append(',').append(c[2]).append(i == n - 1 ? ";;\n" : ";,\n");
+                int back = i < faces.size() ? 0 : count;
+                out.append("   3;").append(c[0] + back).append(',').append(c[1] + back).append(',').append(c[2] + back).append(i == n - 1 ? ";;\n" : ";,\n");
             }
         } else {
             out.append("\n  MeshNormals {\n   ").append(n).append(";\n");
             for (int i = 0; i < n; i++) {
-                double[] nm = normal(i);
+                double[] nm = i < faces.size() ? normal(i) : ModelExporter.scale(normal(i - faces.size()), -1);
                 out.append("   ").append(f(nm[0])).append(';').append(f(nm[1])).append(';').append(f(nm[2])).append(i == n - 1 ? ";;\n" : ";,\n");
             }
             out.append("   ").append(n).append(";\n");
@@ -291,77 +306,35 @@ final class Mesh {
         return len == 0 ? new double[]{0, 1, 0} : new double[]{n[0] / len, n[1] / len, n[2] / len};
     }
 
-    /** Reverses every face's winding, which turns its normal round. */
     /**
-     * Winds each separate piece of the mesh (a hand, an arm, a torso) with
-     * its normals out if `outward`, else in, as Zomboid's are. A closed piece
-     * goes by its volume, which is positive one way round and negative the
-     * other wherever it's measured from: a vote of faces about the middle of
-     * the whole mesh can't tell for small pieces far from it (a pair of hands
-     * either side of the body), and wound wrong they show their insides. A
-     * piece that's open (a shoe, a cape) goes by a vote.
+     * Winds a mesh read from one of the game's models, and set y up, with its
+     * normals out if `outward`, else in, as Zomboid's are. The game leaves out
+     * faces seen from behind just as Zomboid does, so its models are wound
+     * right to begin with, every face of them: they only need turning over
+     * for the axis that was flipped.
      */
-    void orientPieces(boolean outward) {
-        double[] middle = ModelExporter.centroid(vertices);
-        for (List<Integer> piece : pieces()) {
-            double[] c = new double[3];
-            for (int f : piece) {
-                for (int v : faces.get(f)) {
-                    for (int k = 0; k < 3; k++) {
-                        c[k] += vertices.get(v)[k] / (3.0 * piece.size());
-                    }
-                }
-            }
-            double volume = volume(piece, c);
-            double shifted = volume(piece, ModelExporter.add(c, new double[]{0.1, 0.1, 0.1}));
-            boolean closed = Math.abs(volume) > 1e-9 && Math.abs(volume - shifted) < 0.05 * Math.abs(volume);
-            double out;
-            if (closed) {
-                out = volume;
-            } else {
-                // Open: a vote of its faces, about its own middle if that's
-                // clear (a shoe, open at the ankle), else about the whole
-                // mesh's (a cape, a sheet with no inside of its own).
-                double own = 0;
-                double whole = 0;
-                for (int f : piece) {
-                    double[] mid = new double[3];
-                    for (int v : faces.get(f)) {
-                        for (int k = 0; k < 3; k++) {
-                            mid[k] += vertices.get(v)[k] / 3;
-                        }
-                    }
-                    own += Math.signum(ModelExporter.dot(normal(f), ModelExporter.sub(mid, c)));
-                    whole += Math.signum(ModelExporter.dot(normal(f), ModelExporter.sub(mid, middle)));
-                }
-                out = Math.abs(own) >= 0.5 * piece.size() ? own : whole;
-            }
-            if (out != 0 && out > 0 != outward) {
-                for (int f : piece) {
-                    int[] face = faces.get(f);
-                    int t = face[1];
-                    face[1] = face[2];
-                    face[2] = t;
-                }
-            }
+    void windFromGame(boolean outward) {
+        if (outward) {
+            flipWinding();
         }
     }
 
-    /** The faces in each separate piece: faces sharing a corner (or a corner's place) are in one piece. */
-    private List<List<Integer>> pieces() {
-        int[] parent = new int[vertices.size()];
-        for (int i = 0; i < parent.length; i++) {
-            parent[i] = i;
-        }
+    /** For each vertex, the first one in the same place: the game's models often have several at one corner. */
+    int[] places() {
+        int[] out = new int[vertices.size()];
         java.util.Map<String, Integer> places = new java.util.HashMap<>();
-        for (int i = 0; i < vertices.size(); i++) {
+        for (int i = 0; i < out.length; i++) {
             double[] v = vertices.get(i);
             String place = Math.round(v[0] * 1e4) + "," + Math.round(v[1] * 1e4) + "," + Math.round(v[2] * 1e4);
             Integer first = places.putIfAbsent(place, i);
-            if (first != null) {
-                join(parent, i, first);
-            }
+            out[i] = first == null ? i : first;
         }
+        return out;
+    }
+
+    /** The faces in each separate piece: faces sharing a corner (or a corner's place) are in one piece. */
+    List<List<Integer>> pieces() {
+        int[] parent = places();
         for (int[] f : faces) {
             join(parent, f[0], f[1]);
             join(parent, f[1], f[2]);
@@ -385,19 +358,7 @@ final class Mesh {
         parent[root(parent, a)] = root(parent, b);
     }
 
-    /** A piece's volume measured from `from`, signed by which way its faces' normals point. */
-    private double volume(List<Integer> piece, double[] from) {
-        double volume = 0;
-        for (int f : piece) {
-            int[] face = faces.get(f);
-            double[] a = ModelExporter.sub(vertices.get(face[0]), from);
-            double[] b = ModelExporter.sub(vertices.get(face[1]), from);
-            double[] c = ModelExporter.sub(vertices.get(face[2]), from);
-            volume += ModelExporter.dot(a, ModelExporter.cross(b, c)) / 6;
-        }
-        return volume;
-    }
-
+    /** Reverses every face's winding, which turns its normal round. */
     void flipWinding() {
         for (int[] f : faces) {
             int t = f[1];

@@ -109,14 +109,17 @@ final class ItemConverter {
     /**
      * Where a worn item goes on a Zomboid character, by the game's equipment
      * slot: head, cape, neck, body, legs, hands, feet and ring. Capes take the
-     * scarf slot so they don't take the place of a backpack. Shields and ammo
+     * scarf slot so they don't take the place of a backpack. Bodies have one
+     * of their own (the mod sets it up beside the jacket's), which hides the
+     * shirt under it: the game's armour takes a shirt's place, and is no
+     * bigger than one. Shields and ammo
      * have no Zomboid place yet.
      */
     enum Slot {
         HEAD(0, "base:hat", "Head"),
         CAPE(1, "base:scarf", null),
         NECK(2, "base:necklace", null),
-        BODY(4, "base:jacket", "Jacket"),
+        BODY(4, "gielinor:body", "Jacket"),
         LEGS(7, "base:pants", "Trousers"),
         HANDS(9, "base:hands", "Hands"),
         FEET(10, "base:shoes", "Shoes"),

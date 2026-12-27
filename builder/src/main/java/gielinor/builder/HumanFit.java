@@ -6,14 +6,15 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Puts the game's people (the player's body and clothes, zombies, goblins
- * and the like) on Zomboid's skeleton. The model keeps its own shape, scaled
- * to Zomboid's height; only its limbs turn, the arms about the shoulders from
- * however the model holds them into Zomboid's T-pose, and the legs about the
- * hips from straight down into the splay of Zomboid's bind pose. Each of its
- * animation groups (an upper arm, a shin, a head) then takes the bone nearest
- * it, and each vertex the weights of Zomboid's body where it lies, as
- * Zomboid's own clothes are weighted.
+ * Puts the game's people (the player's body, clothes and equipment) on
+ * Zomboid's skeleton. The model keeps its own shape, scaled to Zomboid's
+ * height. Zomboid's body is stood as the game's models stand, its arms down
+ * at its sides and its legs straight, and each vertex takes the weights of
+ * the body where it then lies, from the part of it the vertex's animation
+ * group goes with (see {@link PlayerGroups}), as Zomboid's own clothes are
+ * weighted. Its place in Zomboid's bind pose is then worked back from those
+ * weights, so a person standing in Zomboid has the game's shape exactly,
+ * shoulders and hips included, and bends as Zomboid's people do from there.
  *
  * Both games face their models along -z with the right side at -x, so no
  * axis is mirrored.
@@ -21,122 +22,95 @@ import java.util.Map;
 final class HumanFit {
     /** Zomboid's characters are this tall. */
     static final double HEIGHT = 0.98;
-    /** The player's crown, in game units up from the feet. */
-    static final double PLAYER_CROWN = 196;
 
-    /** A bone as the line from its joint to its child's, in the T-pose. */
-    private record Bone(String name, double[] from, double[] to) {
-    }
-
-    private final List<Bone> bones = new ArrayList<>();
     private final Skeleton skeleton;
+    /**
+     * How each limb is turned about its joint with the body from the bind
+     * pose to the way the game's models stand ("L_Arm", "R_Leg"): arms from
+     * the T-pose to hanging at the sides, legs from Zomboid's, which splay
+     * out to the feet, to straight down.
+     */
+    private final Map<String, double[][]> turns = new HashMap<>();
+    /** Zomboid's body standing so. */
+    private final List<double[]> standing = new ArrayList<>();
 
     HumanFit(Skeleton skeleton) {
         this.skeleton = skeleton;
-        bone("Bip01_Pelvis", "Bip01_Spine");
-        bone("Bip01_Spine", "Bip01_Spine1");
-        bone("Bip01_Spine1", "Bip01_Neck");
-        bone("Bip01_Neck", "Bip01_Head");
-        double[] head = skeleton.bind("Bip01_Head");
-        bones.add(new Bone("Bip01_Head", head, ModelExporter.add(head, new double[]{0, 0.14, 0})));
-        for (String side : new String[]{"L", "R"}) {
-            String p = "Bip01_" + side + "_";
-            bone(p + "UpperArm", p + "Forearm");
-            bone(p + "Forearm", p + "Hand");
-            double[] hand = skeleton.bind(p + "Hand");
-            double[] along = unit(ModelExporter.sub(hand, skeleton.bind(p + "Forearm")));
-            bones.add(new Bone(p + "Hand", hand, ModelExporter.add(hand, ModelExporter.scale(along, 0.1))));
-            bone(p + "Thigh", p + "Calf");
-            bone(p + "Calf", p + "Foot");
-            double[] foot = skeleton.bind(p + "Foot");
-            bones.add(new Bone(p + "Foot", foot, ModelExporter.add(foot, new double[]{0, -0.06, -0.12})));
-        }
-    }
-
-    private void bone(String name, String child) {
-        bones.add(new Bone(name, skeleton.bind(name), skeleton.bind(child)));
-    }
-
-    /**
-     * Fits a model, given in game units (y down), and returns each vertex's
-     * position and bone. `crown` is the model's height in game units, which
-     * becomes Zomboid's. `findArms` reads where the model holds its arms; if
-     * false they are taken to hang at its sides, as the player's do (its body
-     * and clothes must all agree, or a sleeve would part from its arm).
-     * `armsAllowed` is false for pieces like capes, whose sides aren't arms.
-     */
-    Bound[] fit(Mesh mesh, double crown, boolean findArms, boolean armsAllowed) {
-        double s = HEIGHT / crown;
-        List<double[]> points = new ArrayList<>();
-        for (double[] v : mesh.vertices) {
-            points.add(new double[]{v[0] * s, -v[1] * s, v[2] * s});
-        }
-        // Each limb turns about its joint with the body from the model's pose
-        // to the bind pose: `turns` holds the turn from the bind pose to the
-        // model's. Arms go from the T-pose to however the model holds them;
-        // legs from Zomboid's, which splay out to the feet, to the game's,
-        // which hang straight down. Left as they are, the game's legs sit
-        // inside Zomboid's, and cross as Zomboid's walk swings them in.
-        Map<String, double[][]> turns = new HashMap<>();
         for (String side : new String[]{"L", "R"}) {
             double[] shoulder = skeleton.bind("Bip01_" + side + "_UpperArm");
-            double sign = Math.signum(shoulder[0]);
-            double[] tpose = unit(ModelExporter.sub(skeleton.bind("Bip01_" + side + "_Forearm"), shoulder));
-            double[] hang = unit(new double[]{0.12 * sign, -1, 0});
-            double[] target = findArms ? armDirection(points, shoulder, sign, hang) : hang;
-            turns.put(side + "_Arm", rotation(tpose, target));
+            double[] out = unit(ModelExporter.sub(skeleton.bind("Bip01_" + side + "_Forearm"), shoulder));
+            turns.put(side + "_Arm", rotation(out, unit(new double[]{0.12 * Math.signum(shoulder[0]), -1, 0})));
             double[] hip = skeleton.bind("Bip01_" + side + "_Thigh");
             double[] splay = unit(ModelExporter.sub(skeleton.bind("Bip01_" + side + "_Foot"), hip));
             turns.put(side + "_Leg", rotation(splay, new double[]{0, -1, 0}));
         }
-        // The bones as the model stands: limbs turned to its pose.
-        List<Bone> posed = new ArrayList<>();
-        for (Bone b : bones) {
-            if (armsAllowed || !isArm(b.name)) {
-                String limb = limb(b.name);
-                posed.add(limb == null ? b : new Bone(b.name,
-                    turn(b.from, turns.get(limb), joint(limb)), turn(b.to, turns.get(limb), joint(limb))));
+        for (int i = 0; i < skeleton.bodyVertices.size(); i++) {
+            double[] v = skeleton.bodyVertices.get(i);
+            double[] stood = new double[3];
+            for (Map.Entry<String, Double> weight : skeleton.bodyWeights.get(i).entrySet()) {
+                stood = ModelExporter.add(stood, ModelExporter.scale(stand(v, weight.getKey()), weight.getValue()));
             }
+            standing.add(stood);
         }
-        // Each animation group goes with the bone nearest its middle; a
-        // vertex with no group goes with the bone nearest itself.
-        boolean grouped = mesh.groups.size() == points.size();
-        Map<Integer, double[]> middles = new HashMap<>();
-        if (grouped) {
-            for (int i = 0; i < points.size(); i++) {
-                double[] sum = middles.computeIfAbsent(mesh.groups.get(i), g -> new double[4]);
-                for (int k = 0; k < 3; k++) {
-                    sum[k] += points.get(i)[k];
-                }
-                sum[3]++;
+    }
+
+    /** A point of the bind pose moved with `bone` to where it stands. */
+    private double[] stand(double[] p, String bone) {
+        String limb = limb(bone);
+        return limb == null ? p : turn(p, turns.get(limb), joint(limb));
+    }
+
+    /**
+     * Fits a model the game's players wear (a body part, a garment, an
+     * item), given in game units (y down), and returns each vertex's position
+     * and bones. `crown` is the height of the body it's worn on, in game
+     * units, which becomes Zomboid's.
+     */
+    Bound[] fit(Mesh mesh, double crown) {
+        double s = HEIGHT / crown;
+        Bound[] out = new Bound[mesh.vertices.size()];
+        for (int i = 0; i < out.length; i++) {
+            double[] v = mesh.vertices.get(i);
+            double[] p = {v[0] * s, -v[1] * s, v[2] * s};
+            String place = PlayerGroups.place(mesh.groups.get(i));
+            if (place == null) {
+                throw new IllegalStateException("Animation group " + mesh.groups.get(i) + " isn't one of a player's (see PlayerGroups)");
             }
-        }
-        Map<Integer, String> groupBones = new HashMap<>();
-        Bound[] out = new Bound[points.size()];
-        for (int i = 0; i < points.size(); i++) {
-            double[] p = points.get(i);
-            int group = grouped ? mesh.groups.get(i) : -1;
-            String bone = group >= 0
-                ? groupBones.computeIfAbsent(group, g -> nearest(posed, middle(middles.get(g))))
-                : nearest(posed, p);
-            String limb = limb(bone);
-            if (limb != null) {
-                // Back from the model's pose into the bind pose.
-                p = turn(p, transpose(turns.get(limb)), joint(limb));
-            }
-            // Weighted by where it was, before the hands move to the grip.
-            Bound shared = weightsFromBody(p, bone, armsAllowed);
-            if (bone.endsWith("_Hand") || bone.endsWith("_Forearm")) {
-                p = filledOut(p, bone);
-                if (bone.contains("_R_") ? gripRight : gripLeft) {
-                    p = toGrip(p, bone);
-                }
-            }
-            out[i] = new Bound(p, shared.bones(), shared.weights());
-            mesh.vertices.set(i, p);
+            out[i] = switch (place) {
+                case PlayerGroups.CAPE -> cape(p);
+                case PlayerGroups.MIDDLE -> skirt(p, "Bip01_Pelvis");
+                default -> limb(p, onNeck(p) ? "Bip01_Neck" : place);
+            };
+            mesh.vertices.set(i, out[i].position());
         }
         return out;
     }
+
+    /** A point going with `bone`, a hand or forearm filled out and brought to its grip. */
+    private Bound limb(double[] p, String bone) {
+        Bound bound = onSkin(p, bone, skins, false);
+        if (!bone.endsWith("_Hand") && !bone.endsWith("_Forearm")) {
+            return bound;
+        }
+        double[] q = filledOut(bound.position(), bone);
+        if (bone.contains("_R_") ? gripRight : gripLeft) {
+            q = toGrip(q, bone);
+        }
+        return new Bound(q, bound.bones(), bound.weights());
+    }
+
+    /**
+     * Whether a point is on the ring where a head meets its torso. The game
+     * numbers that ring as the chest on some torsos and the neck on the heads
+     * above them; both must go with the neck, or they part as it turns.
+     */
+    private static boolean onNeck(double[] p) {
+        return p[1] > NECK_FROM && p[1] < NECK_TO && Math.abs(p[0]) < NECK_ACROSS;
+    }
+
+    private static final double NECK_FROM = 0.80;
+    private static final double NECK_TO = 0.83;
+    private static final double NECK_ACROSS = 0.04;
 
     /**
      * How much fuller (in metres, all round) the game's lower arms are made,
@@ -244,100 +218,122 @@ final class HumanFit {
     private final Map<BodyPart, SkinTransfer> skins = new java.util.EnumMap<>(BodyPart.class);
 
     /**
-     * The weights for a vertex at `p` whose animation group goes with
-     * `bone`: Zomboid's own, from the nearest point on that part of its body
-     * (see {@link BodyPart}), as Zomboid's clothes are weighted. So the
-     * shoulders go with the clavicles as the arms reach, the wrist mostly with
-     * the forearm, and the game's separate limb blocks meet alike at every
-     * joint. The fingers count as the hand, which the game's fists are,
-     * whole; without `armsAllowed` the arms and clavicles count for nothing.
-     * The dress bones count for nothing either: they move the panel of skin
-     * Zomboid's body keeps between its legs for skirts (see {@link #asSkirt}),
-     * and would pull legs and trousers in towards it.
+     * The binding of a point at `p`, as the model stands, going with `bone`:
+     * weighted as Zomboid's own skin is at the nearest point of that part of
+     * its body (see {@link BodyPart}), as Zomboid's clothes are. So the wrist
+     * goes mostly with the forearm, the hips with both the body and the leg,
+     * and the game's separate blocks meet alike where they join. The arms
+     * alone share nothing with the torso: each is a closed block turning in
+     * the shoulder, and Zomboid's shoulder, shared between the two, folds in
+     * on itself as an arm comes up on so few faces. The fingers count as the
+     * hand, which the game's fists are, whole. The dress bones count only on
+     * what's a skirt (`dress`): they move the panel of skin Zomboid's body
+     * keeps between its legs for skirts (see {@link #asSkirt}), and would
+     * pull legs and trousers in towards it.
      */
-    private Bound weightsFromBody(double[] p, String bone, boolean armsAllowed) {
-        BodyPart part = BodyPart.of(bone);
-        return weights(p, bone, skins.computeIfAbsent(part, k -> new SkinTransfer(skeleton, k::skins)).bind(p), armsAllowed, false);
-    }
-
-    /** Copied weights for a vertex at `p` (going with `bone`), the fingers as the hand, arms and dress bones kept as asked. */
-    private static Bound weights(double[] p, String bone, Bound copied, boolean armsAllowed, boolean dress) {
+    private Bound onSkin(double[] p, String bone, Map<BodyPart, SkinTransfer> from, boolean dress) {
+        Bound copied = from.computeIfAbsent(BodyPart.of(bone),
+            part -> new SkinTransfer(skeleton, standing, b -> part.skins(b) || dress && b.contains("Dress"))).bind(p);
         Map<String, Double> weights = new java.util.LinkedHashMap<>();
         for (int i = 0; i < copied.bones().length; i++) {
             String b = copied.bones()[i];
             if (b.contains("Finger")) {
                 b = b.substring(0, "Bip01_R_".length()) + "Hand";
             }
-            if (!armsAllowed && (isArm(b) || b.contains("Clavicle")) || !dress && b.contains("Dress")) {
-                continue;
+            if ((dress || !b.contains("Dress")) && isArm(b) == isArm(bone)) {
+                weights.merge(b, copied.weights()[i], Double::sum);
             }
-            weights.merge(b, copied.weights()[i], Double::sum);
         }
         if (weights.isEmpty()) {
-            return new Bound(p, new String[]{bone}, new double[]{1});
+            weights.put(bone, 1.0);
         }
-        return SkinTransfer.strongest(p, weights);
+        return backToBind(SkinTransfer.strongest(p, weights));
+    }
+
+    /**
+     * A binding made where the model stands, with its position worked back to
+     * the bind pose: the point its bones, each turned with its limb and
+     * weighted as they are, carry to where it stood.
+     */
+    private Bound backToBind(Bound stood) {
+        // The bones' weighted turns: columns are where the axes go, then the origin.
+        double[][] axes = new double[4][3];
+        double[][] unit = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}, {0, 0, 0}};
+        for (int i = 0; i < stood.bones().length; i++) {
+            for (int k = 0; k < 4; k++) {
+                axes[k] = ModelExporter.add(axes[k], ModelExporter.scale(stand(unit[k], stood.bones()[i]), stood.weights()[i]));
+            }
+        }
+        double[] a = ModelExporter.sub(axes[0], axes[3]);
+        double[] b = ModelExporter.sub(axes[1], axes[3]);
+        double[] c = ModelExporter.sub(axes[2], axes[3]);
+        double[] d = ModelExporter.sub(stood.position(), axes[3]);
+        double volume = ModelExporter.dot(a, ModelExporter.cross(b, c));
+        double[] p = {ModelExporter.dot(d, ModelExporter.cross(b, c)) / volume, ModelExporter.dot(a, ModelExporter.cross(d, c)) / volume,
+            ModelExporter.dot(a, ModelExporter.cross(b, d)) / volume};
+        return new Bound(p, stood.bones(), stood.weights());
     }
 
     /** Copies of Zomboid's skin weights for skirts, one for each part of the body, made when first wanted. */
     private final Map<BodyPart, SkinTransfer> skirtSkins = new java.util.EnumMap<>(BodyPart.class);
 
     /**
-     * A skirt's weights, from `bounds` as fitted: Zomboid's long and knee
-     * skirts are the panel of skin its body keeps between the legs (shown
-     * when one's worn), moved by the dress bones so it swings as one sheet
-     * rather than parting with the legs. So a skirt's legs and hips take
-     * their weights from that panel as well as the legs, whichever they lie
-     * nearest: the middle of the skirt goes with the dress bones, its sides
-     * with the legs.
+     * The weights of a skirt, from `bounds` as fitted, for the vertices
+     * marked in `skirt`: Zomboid's long and knee skirts are the panel of skin
+     * its body keeps between the legs (shown when one's worn), moved by the
+     * dress bones so it swings as one sheet rather than parting with the
+     * legs. So a skirt's legs and hips take their weights from that panel as
+     * well as the legs, whichever they lie nearest: the middle of the skirt
+     * goes with the dress bones, its sides with the legs. The mesh's vertices
+     * move to suit.
      */
-    Bound[] asSkirt(Bound[] bounds) {
-        Bound[] out = new Bound[bounds.length];
+    Bound[] asSkirt(Mesh mesh, Bound[] bounds, boolean[] skirt) {
+        Bound[] out = bounds.clone();
         for (int i = 0; i < bounds.length; i++) {
             BodyPart part = BodyPart.of(bounds[i].bone());
-            if (part != BodyPart.LEFT_LEG && part != BodyPart.RIGHT_LEG && part != BodyPart.TORSO) {
-                out[i] = bounds[i];
-                continue;
+            if (skirt[i] && (part == BodyPart.LEFT_LEG || part == BodyPart.RIGHT_LEG || part == BodyPart.TORSO)) {
+                out[i] = skirt(stood(bounds[i]), bounds[i].bone());
+                mesh.vertices.set(i, out[i].position());
             }
-            double[] p = bounds[i].position();
-            Bound copied = skirtSkins.computeIfAbsent(part, k -> new SkinTransfer(skeleton, b -> k.skins(b) || b.contains("Dress"))).bind(p);
-            out[i] = weights(p, bounds[i].bone(), copied, false, true);
         }
         return out;
     }
 
-    /**
-     * Which way the model's arm on one side points from the shoulder: at its
-     * hand, the points farthest out that side between hip and shoulder
-     * height. Arms hanging close to the body read as hanging.
-     */
-    private static double[] armDirection(List<double[]> points, double[] shoulder, double sign, double[] hang) {
-        List<double[]> side = new ArrayList<>();
-        for (double[] p : points) {
-            if (p[0] * sign > Math.abs(shoulder[0]) && p[1] > 0.35 && p[1] < shoulder[1]) {
-                side.add(p);
-            }
+    /** Where a bound vertex stands as the model does. */
+    private double[] stood(Bound bound) {
+        double[] out = new double[3];
+        for (int i = 0; i < bound.bones().length; i++) {
+            out = ModelExporter.add(out, ModelExporter.scale(stand(bound.position(), bound.bones()[i]), bound.weights()[i]));
         }
-        if (side.isEmpty()) {
-            return hang;
-        }
-        side.sort((a, b) -> Double.compare(b[0] * sign, a[0] * sign));
-        double[] hand = new double[3];
-        int n = Math.max(1, side.size() / 10);
-        for (int i = 0; i < n; i++) {
-            for (int k = 0; k < 3; k++) {
-                hand[k] += side.get(i)[k] / n;
-            }
-        }
-        double[] reach = ModelExporter.sub(hand, shoulder);
-        boolean out = Math.sqrt(ModelExporter.dot(reach, reach)) > 0.15 && Math.abs(hand[0]) > Math.abs(shoulder[0]) + 0.08;
-        return out ? unit(reach) : hang;
+        return out;
     }
 
-    /** The limb a bone is part of ("L_Arm", "R_Leg"), or null for the body and head. */
+    /** A point of a skirt, on the part of the body `bone` moves (see {@link #asSkirt}). */
+    private Bound skirt(double[] p, String bone) {
+        return onSkin(p, bone, skirtSkins, true);
+    }
+
+    /** Heights (metres) between which a cape goes over from the hips to half on the back of the skirt. */
+    private static final double CAPE_HIPS = 0.50;
+    private static final double CAPE_FREE = 0.40;
+
+    /**
+     * A point of a cape: down to the hips it goes with the back it lies on,
+     * and below them half with the hips and half with the bone Zomboid swings
+     * the back of a skirt with, by height alone so it stays one sheet across.
+     * On the legs it would tear between them, and wholly on the skirt's bone
+     * swing in between them, as a skirt's back does and a cape's doesn't.
+     */
+    private Bound cape(double[] p) {
+        double swing = 0.5 * Math.max(0, Math.min(1, (CAPE_HIPS - p[1]) / (CAPE_HIPS - CAPE_FREE)));
+        return swing == 0 ? onSkin(p, "Bip01_Spine1", skins, false)
+            : new Bound(p, new String[]{"Bip01_Pelvis", "Bip01_DressBack"}, new double[]{1 - swing, swing});
+    }
+
+    /** The limb a bone is part of ("L_Arm", "R_Leg"), or null for the body and head (and the clavicles, which stay with the body). */
     private static String limb(String bone) {
         String side = bone.contains("_L_") ? "L" : bone.contains("_R_") ? "R" : null;
-        if (side == null) {
+        if (side == null || bone.contains("Clavicle")) {
             return null;
         }
         return side + (isArm(bone) ? "_Arm" : "_Leg");
@@ -350,33 +346,7 @@ final class HumanFit {
     }
 
     private static boolean isArm(String bone) {
-        return bone.contains("UpperArm") || bone.contains("Forearm") || bone.contains("Hand");
-    }
-
-    private static String nearest(List<Bone> bones, double[] p) {
-        String best = null;
-        double bestDistance = Double.MAX_VALUE;
-        for (Bone b : bones) {
-            double d = distance(p, b.from, b.to);
-            if (d < bestDistance) {
-                bestDistance = d;
-                best = b.name;
-            }
-        }
-        return best;
-    }
-
-    private static double[] middle(double[] sum) {
-        return new double[]{sum[0] / sum[3], sum[1] / sum[3], sum[2] / sum[3]};
-    }
-
-    private static double distance(double[] p, double[] a, double[] b) {
-        double[] ab = ModelExporter.sub(b, a);
-        double[] ap = ModelExporter.sub(p, a);
-        double len = ModelExporter.dot(ab, ab);
-        double t = len == 0 ? 0 : Math.max(0, Math.min(1, ModelExporter.dot(ap, ab) / len));
-        double[] d = ModelExporter.sub(p, ModelExporter.add(a, ModelExporter.scale(ab, t)));
-        return Math.sqrt(ModelExporter.dot(d, d));
+        return bone.contains("UpperArm") || bone.contains("Forearm") || bone.contains("Hand") || bone.contains("Finger");
     }
 
     private static double[] unit(double[] v) {
@@ -405,10 +375,6 @@ final class HumanFit {
             }
         }
         return r;
-    }
-
-    private static double[][] transpose(double[][] m) {
-        return new double[][]{{m[0][0], m[1][0], m[2][0]}, {m[0][1], m[1][1], m[2][1]}, {m[0][2], m[1][2], m[2][2]}};
     }
 
     /** `p` turned by `r` about `pivot`. */

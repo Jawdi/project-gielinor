@@ -70,6 +70,8 @@ public final class WorldMonsters {
     private static final int SETTLED = 5000;
     /** How far from its home it may stand if that's taken up, in squares. */
     private static final int ROOM = 8;
+    /** How near a boss its health is shown, in squares. */
+    private static final float LAIR = 26;
     /** It doesn't come back in front of anyone. */
     private static final int UNSEEN = 18;
     /** Hours of the game's time until one that was killed comes back. */
@@ -278,6 +280,19 @@ public final class WorldMonsters {
 
     private static double distance(Spawn spawn, IsoPlayer player) {
         return Math.hypot(spawn.x() - player.getX(), spawn.y() - player.getY());
+    }
+
+    /** The nearest boss a player is in the lair of, or null. */
+    @LuaMethod(name = "gielinorBoss", global = true)
+    public static Monster boss(IsoPlayer player) {
+        Monster nearest = null;
+        for (Monster monster : living.values()) {
+            if (monster.kind.boss() && !monster.isDead() && Math.abs(monster.getZ() - player.getZ()) < 0.7F && monster.DistToProper(player) < LAIR
+                && (nearest == null || monster.DistToProper(player) < nearest.DistToProper(player))) {
+                nearest = monster;
+            }
+        }
+        return nearest;
     }
 
     /** The monsters in the world now. */

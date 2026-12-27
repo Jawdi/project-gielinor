@@ -4,7 +4,11 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Set;
 import se.krka.kahlua.integration.annotations.LuaMethod;
+import zombie.ai.states.ClimbOverFenceState;
+import zombie.ai.states.ClimbOverWallState;
+import zombie.ai.states.ClimbThroughWindowState;
 import zombie.characters.IsoGameCharacter;
+import zombie.characters.IsoPlayer;
 import zombie.characters.IsoZombie;
 import zombie.core.TilePropertyAliasMap;
 import zombie.core.properties.PropertyContainer;
@@ -56,6 +60,35 @@ public final class WorldScripts {
                 found.add(objects.get(i));
             }
         }
+    }
+
+    /** The furthest down a step takes anyone, in storeys. */
+    private static final double STEP = 0.35;
+
+    /**
+     * Whether a step to a place would drop somebody whose feet are at a height: off a floor's edge, into a stairwell or
+     * over the side of a stair, none of which can be done in the original. Those climbing something mean to.
+     */
+    @LuaMethod(name = "gielinorDrops", global = true)
+    public static boolean drops(IsoGameCharacter character, double x, double y, double z) {
+        if (character.isClimbing() || character.isbFalling() || character instanceof IsoPlayer player && player.isNoClip()
+            || character.isCurrentState(ClimbOverFenceState.instance()) || character.isCurrentState(ClimbOverWallState.instance())
+            || character.isCurrentState(ClimbThroughWindowState.instance())) {
+            return false;
+        }
+        return z - ground(x, y, z) > STEP;
+    }
+
+    /** How high what's underfoot at a place is: a floor or a stair's slope, there or below. Far down if there's none. */
+    private static double ground(double x, double y, double z) {
+        int squareX = (int) Math.floor(x), squareY = (int) Math.floor(y), top = (int) Math.floor(z + 0.02);
+        for (int level = top; level > top - 3; level--) {
+            IsoGridSquare square = IsoWorld.instance.currentCell.getGridSquare(squareX, squareY, level);
+            if (square != null && (square.TreatAsSolidFloor() || square.hasSlopedSurface() || square.HasStairs())) {
+                return square.getApparentZ((float) (x - squareX), (float) (y - squareY));
+            }
+        }
+        return top - 100;
     }
 
     /**

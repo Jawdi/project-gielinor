@@ -86,10 +86,28 @@ local function entered(x,y,z,fromX,fromY,open)
         if stair and stair.z==z and stair.links and covers(stair,x,y) and (open or not covers(stair,fromX,fromY)) then return stair end
     end
 end
+-- Nobody walks off a floor's edge, into a stairwell or over the side of a stair, as nobody can in the original. They're
+-- kept at the edge, or go along it.
+local function hold(character,was,x,y,fromX,fromY,z)
+    local back=getCell():getGridSquare(math.floor(fromX),math.floor(fromY),z)
+    if not back then return end
+    local toX,toY,square=fromX,fromY,back
+    for _,along in ipairs({{x,fromY},{fromX,y}}) do
+        local beside=getCell():getGridSquare(math.floor(along[1]),math.floor(along[2]),z)
+        if beside and not gielinorDrops(character,along[1],along[2],was.height) and (beside==back or not back:isBlockedTo(beside)) then
+            toX,toY,square=along[1],along[2],beside
+            break
+        end
+    end
+    character:setForceX(toX) character:setForceY(toY) character:setCurrent(square)
+    was.x,was.y=toX,toY
+end
 function API.onUpdate(character)
     local was=movement[character]
-    local x,y,z=character:getX(),character:getY(),math.floor(character:getZ())
-    if not was then movement[character]={x=x,y=y,z=z,time=getTimestampMs()} return end
+    local x,y,height=character:getX(),character:getY(),character:getZ()
+    local z=math.floor(height)
+    if not was then movement[character]={x=x,y=y,z=z,height=height,time=getTimestampMs()} return end
+    was.height=height
     if x==was.x and y==was.y and z==was.z then return end
     local fromX,fromY,fromZ,now=was.x,was.y,was.z,getTimestampMs()
     -- Whoever has just arrived is held at the stairs' edge until they stop or walk away, so keeping a key down
@@ -100,24 +118,28 @@ function API.onUpdate(character)
     local squareX,squareY=math.floor(x),math.floor(y)
     if z~=fromZ or squareX==math.floor(fromX) and squareY==math.floor(fromY) or character:getVehicle() then return end
     local here=getCell():getGridSquare(squareX,squareY,z)
-    if not here then return end
+    local falls=gielinorDrops(character,x,y,height)
+    if not here then
+        if falls then hold(character,was,x,y,fromX,fromY,z) end
+        return
+    end
     local open=not here:TreatAsSolidFloor()
     local below=open and getCell():getGridSquare(squareX,squareY,z-1)
     -- A stair with a slope is walked, both ways.
-    if here:hasSlopedSurface() or below and below:hasSlopedSurface() then return end
+    if here:hasSlopedSurface() or below and below:hasSlopedSurface() then
+        if falls then hold(character,was,x,y,fromX,fromY,z) end
+        return
+    end
     local stair=entered(squareX,squareY,z,math.floor(fromX),math.floor(fromY),open)
-    if not stair then return end
+    if not stair then
+        if falls then hold(character,was,x,y,fromX,fromY,z) end
+        return
+    end
     local up,down=stair.links.up,stair.links.down
     local position=not (up and down) and (up or down)
     local target=position and not arrived and getCell():getGridSquare(position[1],position[2],position[3])
     if supported(target) then API.arrive(character,target) return end
-    if arrived or open then
-        local back=getCell():getGridSquare(math.floor(fromX),math.floor(fromY),z)
-        if back then
-            character:setForceX(fromX) character:setForceY(fromY) character:setCurrent(back)
-            was.x,was.y=fromX,fromY
-        end
-    end
+    if arrived or open or falls then hold(character,was,x,y,fromX,fromY,z) end
 end
 Events.OnPlayerUpdate.Add(API.onUpdate)
 Events.OnFillWorldObjectContextMenu.Add(function(player,context,worldobjects,test)

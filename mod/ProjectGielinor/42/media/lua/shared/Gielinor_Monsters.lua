@@ -6,8 +6,11 @@
 require "Gielinor_MonsterKinds"
 
 local TYPE = "gielinor_"
--- An axe blow takes about one point off; a goblin has 1.2 and a dragon 20.
-local TOUGHNESS, TOUGHNESS_POWER = 0.35, 0.75
+-- What a creature takes to kill, by its hitpoints in the original. A beginner's bat takes about half a point off and a
+-- master's rune scimitar two: a cow has 1.4, a green dragon 4.3 and the King Black Dragon 27.
+local function toughness(kind)
+    return kind.boss and 0.45 * kind.hitpoints ^ 0.75 or 0.5 * kind.hitpoints ^ 0.5
+end
 -- What a blow does to the part of the body it lands on, out of 100.
 local HARM = 2.4
 local FAR_REACH = 9
@@ -35,7 +38,7 @@ local function definition(name, look, kind)
         animalSize = look.size, minSize = look.size, maxSize = look.size, collisionSize = body,
         minWeight = 50, maxWeight = 50, minAge = 1, turnDelta = 0.9, wanderMul = 500,
         hungerMultiplier = 0, thirstMultiplier = 0, hungerBoost = 1, thirstBoost = 1,
-        healthLossMultiplier = 1 / (TOUGHNESS * kind.hitpoints ^ TOUGHNESS_POWER),
+        healthLossMultiplier = 1 / toughness(kind),
         baseDmg = 1 + HARM * math.sqrt(kind.hit), canDoLaceration = kind.hit >= 5 and kind.style ~= "magic", knockdownAttack = false,
         attackDist = reach(look, kind), attackTimer = 100, attackBack = false,
         alwaysFleeHumans = false, fleeZombies = false, attackIfStressed = false, dontAttackOtherMale = true, male = true,

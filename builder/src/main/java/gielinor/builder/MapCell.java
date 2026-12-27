@@ -55,8 +55,10 @@ final class MapCell {
     final int cellY;
     /** Four floors, the slopes over the top storey, and their flat cap one level higher. */
     static final int LEVELS = GielinorObjects.LEVELS + 2;
-    /** Each level's squares' tiles, floor first, by x + y * SIZE (null for none), made as they're first set. */
-    private final String[][][] levels = new String[LEVELS][][];
+    /** How many levels there can be below the ground; they're numbered from -BELOW. */
+    static final int BELOW = 4;
+    /** Each level's squares' tiles from the lowest up, floor first, by x + y * SIZE (null for none), made as they're first set. */
+    private final String[][][] levels = new String[BELOW + LEVELS][][];
     /** The rooms, each a name, its level and its rectangles (x, y, width, height). */
     private final List<String> roomNames = new ArrayList<>();
     private final List<Integer> roomLevels = new ArrayList<>();
@@ -81,7 +83,8 @@ final class MapCell {
     /** Sets a square's tiles on a level (cell-local coordinates), floor first. */
     /** A square's tiles on a level, or null for none. */
     String[] get(int level, int x, int y) {
-        return levels[level] == null ? null : levels[level][x + y * SIZE];
+        String[][] there = levels[level + BELOW];
+        return there == null ? null : there[x + y * SIZE];
     }
 
     /** Adds a tile to a square's tiles on a level, after those there. */
@@ -93,10 +96,10 @@ final class MapCell {
     }
 
     void set(int level, int x, int y, String... tiles) {
-        if (levels[level] == null) {
-            levels[level] = new String[SIZE * SIZE][];
+        if (levels[level + BELOW] == null) {
+            levels[level + BELOW] = new String[SIZE * SIZE][];
         }
-        levels[level][x + y * SIZE] = tiles;
+        levels[level + BELOW][x + y * SIZE] = tiles;
     }
 
     /** Adds a room on a level, returning its place in the list. */
@@ -154,7 +157,7 @@ final class MapCell {
         }
         writeInt(out, ints, CHUNK);
         writeInt(out, ints, CHUNK);
-        writeInt(out, ints, 0);
+        writeInt(out, ints, bottomLevel());
         writeInt(out, ints, topLevel());
         writeInt(out, ints, roomNames.size());
         for (int r = 0; r < roomNames.size(); r++) {
@@ -191,13 +194,13 @@ final class MapCell {
         out.putInt(1);
         out.putInt(CHUNK);
         out.position(tableStart + CHUNKS * CHUNKS * 8);
-        int top = topLevel();
+        int top = topLevel(), bottom = bottomLevel();
         for (int cx = 0; cx < CHUNKS; cx++) {
             for (int cy = 0; cy < CHUNKS; cy++) {
                 out.putLong(tableStart + (cx * CHUNKS + cy) * 8, out.position());
                 int empty = 0;
-                for (int z = 0; z <= top; z++) {
-                    String[][] level = levels[z];
+                for (int z = bottom; z <= top; z++) {
+                    String[][] level = levels[z + BELOW];
                     for (int x = 0; x < CHUNK; x++) {
                         for (int y = 0; y < CHUNK; y++) {
                             String[] tiles = level == null ? null : level[cx * CHUNK + x + (cy * CHUNK + y) * SIZE];
@@ -232,15 +235,32 @@ final class MapCell {
     /** The highest level with anything on it. */
     private int topLevel() {
         for (int z = LEVELS - 1; z > 0; z--) {
-            if (levels[z] != null) {
-                for (String[] tiles : levels[z]) {
-                    if (tiles != null && tiles.length > 0) {
-                        return z;
-                    }
-                }
+            if (used(z)) {
+                return z;
             }
         }
         return 0;
+    }
+
+    /** The lowest level with anything on it, or the ground. */
+    private int bottomLevel() {
+        for (int z = -BELOW; z < 0; z++) {
+            if (used(z)) {
+                return z;
+            }
+        }
+        return 0;
+    }
+
+    private boolean used(int level) {
+        if (levels[level + BELOW] != null) {
+            for (String[] tiles : levels[level + BELOW]) {
+                if (tiles != null && tiles.length > 0) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private byte[] chunkData() throws IOException {

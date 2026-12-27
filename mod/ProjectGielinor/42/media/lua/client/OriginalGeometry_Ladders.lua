@@ -92,9 +92,13 @@ local function onFillMenu(player, context, worldobjects, test)
         if ladder then break end
     end
     if not ladder then return end
+    -- Those that lead to another part of the world are among its ways (OriginalGeometry_Ways).
+    local up = (ladder.way == "up" or ladder.way == "both") and not gielinorHasWay(ladder.x, ladder.y, z, 1)
+    local down = (ladder.way == "down" or ladder.way == "both") and not gielinorHasWay(ladder.x, ladder.y, z, -1)
+    if not up and not down then return end
     if test then return ISWorldObjectContextMenu.setTest() end
-    if ladder.way == "up" or ladder.way == "both" then context:addOption("Climb up", playerObj, climb, ladder, 1) end
-    if ladder.way == "down" or ladder.way == "both" then context:addOption("Climb down", playerObj, climb, ladder, -1) end
+    if up then context:addOption("Climb up", playerObj, climb, ladder, 1) end
+    if down then context:addOption("Climb down", playerObj, climb, ladder, -1) end
 end
 Events.OnFillWorldObjectContextMenu.Add(onFillMenu)
 

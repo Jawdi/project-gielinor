@@ -25,7 +25,7 @@ public final class WorldScripts {
     private WorldScripts() {
     }
 
-    private static PropertyContainer properties(IsoObject object) {
+    static PropertyContainer properties(IsoObject object) {
         return object == null || object.getSprite() == null ? null : object.getSprite().getProperties();
     }
 
@@ -72,7 +72,7 @@ public final class WorldScripts {
     }
 
     /** Where the source object that a piece was cut from stands, and which it is. */
-    private record Placement(String group, int x, int y, int z) {
+    record Placement(String group, int x, int y, int z) {
         static Placement of(IsoObject piece) {
             var properties = properties(piece);
             var square = piece == null ? null : piece.getSquare();
@@ -196,13 +196,16 @@ public final class WorldScripts {
         watched.add(number(x, y, z));
     }
 
-    /** For every square that loads: links its storage, and says whether Lua has anything to do there. */
+    /** For every square that loads: links its storage, sets up its fixtures, and says whether Lua has anything to do there. */
     @LuaMethod(name = "gielinorSquareLoaded", global = true)
     public static boolean squareLoaded(IsoGridSquare square) {
         if (!GameServer.server) {
             var found = new ArrayList<IsoObject>(0);
             add(found, square, (short) TilePropertyAliasMap.instance.getIDFromPropertyName(STORAGE));
             found.forEach(WorldScripts::link);
+        }
+        if (!GameClient.client) {
+            WorldFixtures.loaded(square);
         }
         return watched.contains(number(square.getX(), square.getY(), square.getZ()));
     }

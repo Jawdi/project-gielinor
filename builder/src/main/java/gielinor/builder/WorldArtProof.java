@@ -7,6 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.security.MessageDigest;
 import java.util.*;
+import java.util.concurrent.*;
 import java.util.regex.Pattern;
 import javax.imageio.ImageIO;
 
@@ -24,6 +25,8 @@ final class WorldArtProof {
         var colours = new byte[sprites][];
         var depths = new byte[sprites][];
         int pages;
+        // Pages and sheets are decoded side by side, a few at a time; each fills only its own sprites' places.
+        try (var work = new Work(Math.max(1, Math.min(8, Runtime.getRuntime().availableProcessors() / 2)))) {
         try (var in = new DataInputStream(new BufferedInputStream(Files.newInputStream(media.resolve("texturepacks/original_geometry_tiles.pack"))))) {
             if (!Arrays.equals(in.readNBytes(4), new byte[]{'P','Z','P','K'}) || integer(in) != 1)
                 throw new IOException("Expected a PZPK version 1 texture pack");
@@ -47,42 +50,35 @@ final class WorldArtProof {
                 int length = bounded(integer(in), 1, 256 * 1024 * 1024, "page PNG length");
                 byte[] png = in.readNBytes(length);
                 if (png.length != length) throw new EOFException("Truncated texture PNG");
-                BufferedImage atlas = ImageIO.read(new ByteArrayInputStream(png));
-                if (atlas == null || atlas.getWidth() > 2048 || atlas.getHeight() > 2048) throw new IOException("Invalid colour atlas");
-                for (var entry : entries) {
-                    if (entry.x() < 0 || entry.y() < 0 || (long) entry.x() + entry.width() > atlas.getWidth()
-                            || (long) entry.y() + entry.height() > atlas.getHeight()) throw new IOException("Texture rectangle leaves its atlas");
-                    colours[entry.sprite()] = pixelKey(atlas.getRGB(entry.x(), entry.y(), entry.width(), entry.height(), null, 0, entry.width()),
-                        entry.width(), entry.height(), false);
-                }
+                work.add(() -> {
+                    BufferedImage atlas = ImageIO.read(new ByteArrayInputStream(png));
+                    if (atlas == null || atlas.getWidth() > 2048 || atlas.getHeight() > 2048) throw new IOException("Invalid colour atlas");
+                    int[] pixels = ArgbPixels.read(atlas);
+                    for (var entry : entries) {
+                        if (entry.x() < 0 || entry.y() < 0 || (long) entry.x() + entry.width() > atlas.getWidth()
+                                || (long) entry.y() + entry.height() > atlas.getHeight()) throw new IOException("Texture rectangle leaves its atlas");
+                        colours[entry.sprite()] = pixelKey(part(pixels, atlas.getWidth(), entry.x(), entry.y(), entry.width(), entry.height()),
+                            entry.width(), entry.height(), false);
+                    }
+                    return null;
+                });
                 total += count;
             }
             if (total != sprites || in.read() != -1) throw new IOException("Texture pack sprite coverage differs");
         }
-        int sourceFrames = 0;
         int sheets = (sprites + 511) / 512;
         try (var store = DepthStore.open(media)) {
-        for (int sheet = 0; sheet < sheets; sheet++) {
-            Path path = media.resolve("depthmaps/DEPTH_" + WorldArtWriter.sheet(sheet) + ".png");
-            BufferedImage atlas = ImageIO.read(path.toFile());
-            int count = Math.min(512, sprites - sheet * 512);
-            if (store != null && atlas != null && atlas.getWidth() == 1) {
-                for (int tile = 0; tile < count; tile++) {
-                    int[] pixels = store.frame(sheet * 512 + tile);
-                    if (pixels != null) depths[sheet * 512 + tile] = pixelKey(pixels, 128, 256, true);
-                }
-                continue;
+            for (int s = 0; s < sheets; s++) {
+                int sheet = s;
+                work.add(() -> {
+                    depths(media, store, sheet, Math.min(512, sprites - sheet * 512), depths);
+                    return null;
+                });
             }
-            if (atlas == null || atlas.getWidth() != 1024 || atlas.getHeight() != ((count + 7) / 8) * 256)
-                throw new IOException("Invalid depth atlas dimensions: " + path.getFileName());
-            for (int tile = 0; tile < count; tile++) {
-                int[] pixels = atlas.getRGB(tile % 8 * 128, tile / 8 * 256, 128, 256, null, 0, 128);
-                boolean shows = false;
-                for (int pixel : pixels) if (pixel >>> 24 != 0) { shows = true; break; }
-                if (shows) depths[sheet * 512 + tile] = pixelKey(pixels, 128, 256, true);
-            }
+            work.finish();
         }
         }
+        int sourceFrames = 0;
         var aliases = new int[sprites];
         Arrays.fill(aliases, -1);
         var pattern = Pattern.compile("\\s*(original_geometry_\\d+_\\d+)\\s*=\\s*(original_geometry_\\d+_\\d+)\\s*,\\s*");
@@ -114,6 +110,68 @@ final class WorldArtProof {
             digest.update(depths[target] == null ? NONE : depths[target]);
         }
         return new Result(sprites, pages, sourceFrames, HexFormat.of().formatHex(digest.digest()));
+    }
+
+    /** The keys of one sheet's depth frames, from the store where it has them or else from the sheet's picture. */
+    private static void depths(Path media, DepthStore store, int sheet, int count, byte[][] depths) throws Exception {
+        Path path = media.resolve("depthmaps/DEPTH_" + WorldArtWriter.sheet(sheet) + ".png");
+        BufferedImage atlas = ImageIO.read(path.toFile());
+        if (store != null && atlas != null && atlas.getWidth() == 1) {
+            for (int tile = 0; tile < count; tile++) {
+                int[] pixels = store.frame(sheet * 512 + tile);
+                if (pixels != null) depths[sheet * 512 + tile] = pixelKey(pixels, 128, 256, true);
+            }
+            return;
+        }
+        if (atlas == null || atlas.getWidth() != 1024 || atlas.getHeight() != ((count + 7) / 8) * 256)
+            throw new IOException("Invalid depth atlas dimensions: " + path.getFileName());
+        int[] all = ArgbPixels.read(atlas);
+        for (int tile = 0; tile < count; tile++) {
+            int[] pixels = part(all, 1024, tile % 8 * 128, tile / 8 * 256, 128, 256);
+            boolean shows = false;
+            for (int pixel : pixels) if (pixel >>> 24 != 0) { shows = true; break; }
+            if (shows) depths[sheet * 512 + tile] = pixelKey(pixels, 128, 256, true);
+        }
+    }
+
+    private static int[] part(int[] pixels, int across, int x, int y, int width, int height) {
+        var part = new int[width * height];
+        for (int row = 0; row < height; row++) System.arraycopy(pixels, x + (y + row) * across, part, row * width, width);
+        return part;
+    }
+
+    /** Tasks run side by side, with no more than twice as many waiting; the first that fails fails them all. */
+    private static final class Work implements AutoCloseable {
+        private final ExecutorService threads;
+        private final int waiting;
+        private final Deque<Future<Void>> tasks = new ArrayDeque<>();
+
+        Work(int count) {
+            threads = Executors.newFixedThreadPool(count);
+            waiting = count * 2;
+        }
+
+        void add(Callable<Void> task) throws Exception {
+            while (tasks.size() >= waiting) next();
+            tasks.add(threads.submit(task));
+        }
+
+        void finish() throws Exception {
+            while (!tasks.isEmpty()) next();
+        }
+
+        private void next() throws Exception {
+            try {
+                tasks.remove().get();
+            } catch (ExecutionException e) {
+                if (e.getCause() instanceof Exception cause) throw cause;
+                throw e;
+            }
+        }
+
+        @Override public void close() {
+            threads.shutdownNow();
+        }
     }
 
     private static byte[] pixelKey(int[] pixels, int width, int height, boolean depth) throws Exception {

@@ -7,6 +7,7 @@ import gielinor.runtime.DepthStreamAgent;
 import gielinor.runtime.LazySpriteAgent;
 import gielinor.runtime.PageAgent;
 import gielinor.runtime.Problem;
+import gielinor.runtime.UndergroundAgent;
 import zombie.ZomboidFileSystem;
 import zombie.network.GameServer;
 
@@ -33,7 +34,10 @@ final class WorldRuntime {
             System.setProperty("gielinor.depth.map", "Gielinor");
             DepthStreamAgent.install(store, instrumentation);
             LazySpriteAgent.install(instrumentation);
-            if (!GameServer.server) PageAgent.install(pack.resolve("common/media/gielinor-pages/pages.tsv"), instrumentation);
+            if (!GameServer.server) {
+                PageAgent.install(pack.resolve("common/media/gielinor-pages/pages.tsv"), instrumentation);
+                UndergroundAgent.install(instrumentation);
+            }
             ready = true;
         } catch (Throwable failure) {
             throw new Problem("Gielinor's world can't be set up", failure);

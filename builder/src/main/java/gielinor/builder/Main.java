@@ -115,6 +115,7 @@ public final class Main {
             NpcManager npcs = new NpcManager(store);
             npcs.load();
             writePack(out.toPath(), built, icons, itemModels, npcs, scripts, zomboid);
+            PlaceNames.write(store, Files.createDirectories(out.toPath().resolve("common/media")));
         }
             // Zomboid finds a mod's maps in its common folder (and only looks in
             // the version folder if the common one has maps too).

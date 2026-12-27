@@ -6,3 +6,42 @@
 #
 # Each build writes item-report.txt next to the content pack, listing every
 # item left out and why.
+
+# What the world's objects hand out or take (Gielinor_Trades.lua): crops, bones, pottery, dairy, minerals and stall goods.
+keep: Grain
+keep: Nettles
+keep: Bones
+keep: Big bones
+keep: Bow string
+keep: Pie dish
+keep: Unfired pot
+keep: Unfired bowl
+keep: Unfired pie dish
+keep: Pat of butter
+keep: Pot of cream
+keep: Cup of tea
+keep: Spice
+keep: Small fishing net
+keep: Waterskin(4)
+keep: Waterskin(0)
+keep: Coins
+keep: Sulphur
+keep: Pineapple
+keep: Amethyst
+keep: Volcanic ash
+keep: Basalt
+keep: Efh salt
+keep: Te salt
+keep: Urt salt
+keep: Blurite ore
+keep: Blurite bar
+keep: Lead bar
+keep: Swamp tar
+keep: Chocolate dust
+keep: Rune essence
+keep: Pure essence
+keep: Unpowered orb
+keep: Empty sack
+keep: Jute fibre
+keep: Barley
+keep: Vial

@@ -108,6 +108,10 @@ function API.menu(player, context, worldobjects, test)
         for _, object in ipairs(worldobjects) do
             local ways = gielinorWays(object, z, reach)
             for i = 0, ways:size() - 1 do any = offer(ways:get(i), ways:get(i).action) or any end
+            if ways:size() == 0 then
+                local doors = gielinorDoorways(object, z, reach, character)
+                for i = 0, doors:size() - 1 do any = offer(doors:get(i), doors:get(i).action) or any end
+            end
         end
         if any then break end
     end

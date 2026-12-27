@@ -1,6 +1,6 @@
 version=1
 id=3821895054
-title=Project Gielinor
+title=Project Gielinor [Early Build] [B42]
 description=[img]https://i.imgur.com/BjXPw4u.gif[/img]
 description=
 description=Project Gielinor brings the world of Old School RuneScape (OSRS) into Project Zomboid.

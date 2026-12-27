@@ -37,7 +37,7 @@ public final class WorldArtReuseTest {
             writer.accept(1, a);
             writer.accept(2, c);
             writer.accept(3, d);
-            writer.write(media, 2, null);
+            writer.write(media, 2, null, null);
         }
         // The next version moves sprites about and adds one ("e"), and "d" gains a depth frame, so it's drawn again.
         var e = new ArtRecipes.Drawn(frame(30, 40, 0xff0000ff), frame(30, 40, 0xff000011));
@@ -60,6 +60,36 @@ public final class WorldArtReuseTest {
             WorldArtReuse.feed(media, 4, plan, current.depthSprites(), reused, 2);
             reused.accept(1, e);
             reused.accept(4, d);
+            assertEquals(expected, reused.contentDigest());
+        }
+    }
+
+    @Test public void aStreamedWorldReadsBackFromItsDepthStore() throws Exception {
+        Path media = temporary.newFolder().toPath(), jar = temporary.newFile("game.jar").toPath();
+        try (var zip = new java.util.zip.ZipOutputStream(java.nio.file.Files.newOutputStream(jar))) {
+            for (String name : WorldArtWriter.STREAM_CLASSES) {
+                zip.putNextEntry(new java.util.zip.ZipEntry(name + ".class"));
+                zip.write(name.getBytes());
+            }
+        }
+        // 0 and 1 share a depth frame, 2 has one where nothing shows, 3 has none.
+        var shared = new ArtRecipes.Drawn(frame(60, 190, 0x80123456), frame(60, 190, 0xff0000ab));
+        var world = new WorldRecipe.Recipes(List.of("a", "b", "c", "d"), bits(0, 1, 2));
+        String expected;
+        try (var writer = new WorldArtWriter(4, world.depthSprites(), media.resolve("frames.tmp"))) {
+            writer.accept(0, shared);
+            writer.accept(1, shared);
+            writer.accept(2, new ArtRecipes.Drawn(frame(10, 20, 0xff654321), new BufferedImage(128, 256, BufferedImage.TYPE_INT_ARGB)));
+            writer.accept(3, new ArtRecipes.Drawn(frame(90, 100, 0xff00ff00), null));
+            expected = writer.contentDigest();
+            writer.write(media, 2, jar, null);
+        }
+        assertEquals(1, javax.imageio.ImageIO.read(media.resolve("depthmaps/DEPTH_original_geometry_01.png").toFile()).getWidth());
+        var proof = WorldArtProof.inspect(media, 4);
+        assertEquals(expected, proof.contentDigest());
+        assertEquals(2, proof.depthFrames());
+        try (var reused = new WorldArtWriter(4, world.depthSprites(), temporary.newFolder().toPath().resolve("reused.tmp"))) {
+            WorldArtReuse.feed(media, 4, WorldArtReuse.plan(world, world), world.depthSprites(), reused, 2);
             assertEquals(expected, reused.contentDigest());
         }
     }

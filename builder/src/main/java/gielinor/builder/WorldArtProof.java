@@ -61,10 +61,18 @@ final class WorldArtProof {
         }
         int sourceFrames = 0;
         int sheets = (sprites + 511) / 512;
+        try (var store = DepthStore.open(media)) {
         for (int sheet = 0; sheet < sheets; sheet++) {
             Path path = media.resolve("depthmaps/DEPTH_" + WorldArtWriter.sheet(sheet) + ".png");
             BufferedImage atlas = ImageIO.read(path.toFile());
             int count = Math.min(512, sprites - sheet * 512);
+            if (store != null && atlas != null && atlas.getWidth() == 1) {
+                for (int tile = 0; tile < count; tile++) {
+                    int[] pixels = store.frame(sheet * 512 + tile);
+                    if (pixels != null) depths[sheet * 512 + tile] = pixelKey(pixels, 128, 256, true);
+                }
+                continue;
+            }
             if (atlas == null || atlas.getWidth() != 1024 || atlas.getHeight() != ((count + 7) / 8) * 256)
                 throw new IOException("Invalid depth atlas dimensions: " + path.getFileName());
             for (int tile = 0; tile < count; tile++) {
@@ -73,6 +81,7 @@ final class WorldArtProof {
                 for (int pixel : pixels) if (pixel >>> 24 != 0) { shows = true; break; }
                 if (shows) depths[sheet * 512 + tile] = pixelKey(pixels, 128, 256, true);
             }
+        }
         }
         var aliases = new int[sprites];
         Arrays.fill(aliases, -1);

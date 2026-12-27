@@ -36,7 +36,7 @@ final class WorldRecipe {
             || path.matches("(?i).*\\.(png|jpe?g|gif|webp|bmp|pack)$")
             || path.equals("common/media/tileDepthTextureAssignments.txt") || path.equals("common/media/tileGeometry.txt")
             || path.startsWith("common/media/world-depth-") || path.startsWith("common/media/world-colour-")
-            || path.startsWith("common/media/gielinor-depth/");
+            || path.startsWith("common/media/gielinor-depth/") || path.startsWith("common/media/gielinor-pages/");
     }
 
     record Recipes(List<String> recipes, BitSet depthSprites) {
@@ -217,7 +217,8 @@ final class WorldRecipe {
         }
         try (var finished = writer) {
             progress.step("Writing the world's textures");
-            finished.write(building.resolve("common/media"), threads, zomboid.resolve("projectzomboid.jar"));
+            finished.write(building.resolve("common/media"), threads, zomboid.resolve("projectzomboid.jar"),
+                WorldArtPlaces.read(input(pack, "layout/common/media/maps"), recipes.recipes().size()));
         }
         // Kept so the next version's build can reuse what this one drew.
         Files.copy(input(pack, RECIPES), building.resolve(RECIPES));

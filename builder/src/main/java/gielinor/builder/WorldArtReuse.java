@@ -155,19 +155,21 @@ final class WorldArtReuse {
                 bySheet.computeIfAbsent(source / 512, k -> new ArrayList<>()).add(new int[]{source % 512, sprite});
             }
         }
+        try (var store = DepthStore.open(media)) {
         var pending = new ArrayDeque<Future<?>>();
         // A decoded atlas is at most 64 MiB, so even 16 at once fit the player's heap.
         for (var sheet : bySheet.entrySet()) {
             while (pending.size() >= threads) finish(pending.poll());
             pending.add(pool.submit(() -> {
-                BufferedImage atlas = decode(Files.readAllBytes(media.resolve("depthmaps/DEPTH_" + WorldArtWriter.sheet(sheet.getKey()) + ".png")));
+                BufferedImage atlas = store != null ? null : decode(Files.readAllBytes(media.resolve("depthmaps/DEPTH_" + WorldArtWriter.sheet(sheet.getKey()) + ".png")));
                 // Many sprites share one frame: key and compress each tile once.
                 var prepared = new HashMap<Integer, WorldArtWriter.Prepared>();
                 for (int[] wanted : sheet.getValue()) {
                     int tile = wanted[0];
                     if (!prepared.containsKey(tile)) {
                         // Tiles past the atlas's height hold no frame (the writer only sizes it to the sheet's sprites).
-                        int[] depth = tile / 8 * 256 + 256 <= atlas.getHeight() ? pixels(atlas, tile % 8 * 128, tile / 8 * 256, 128, 256) : null;
+                        int[] depth = store != null ? store.frame(sheet.getKey() * 512 + tile)
+                            : tile / 8 * 256 + 256 <= atlas.getHeight() ? pixels(atlas, tile % 8 * 128, tile / 8 * 256, 128, 256) : null;
                         prepared.put(tile, WorldArtWriter.prepareDepth(depth));
                     }
                     writer.acceptDepth(wanted[1], prepared.get(tile));
@@ -176,6 +178,7 @@ final class WorldArtReuse {
             }));
         }
         while (!pending.isEmpty()) finish(pending.poll());
+        }
     }
 
     /** A rectangle's ARGB pixels: straight from the pixel array for ARGB images (where they're the same ints), else through getRGB. */

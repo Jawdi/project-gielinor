@@ -23,7 +23,7 @@ public final class WorldArtProofTest {
             writer.accept(1, new ArtRecipes.Drawn(image, depth));
             writer.accept(0, new ArtRecipes.Drawn(image, depth));
             expected = writer.contentDigest();
-            writer.write(media, 2, null);
+            writer.write(media, 2, null, null);
         }
         var proof = WorldArtProof.inspect(media, 2);
         assertEquals(expected, proof.contentDigest());

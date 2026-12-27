@@ -312,9 +312,10 @@ final class WorldArtWriter implements WorldArtBuilder.Sink, AutoCloseable {
     /**
      * Writes the texture pack, depth atlases and depth assignments into a
      * media folder, then (given the game's jar, which the stream runtime is
-     * bound to) the depth receipt and the streamed depth store.
+     * bound to) the depth receipt and the streamed depth store. Given the
+     * map, the pack is laid out by where the map uses each picture.
      */
-    void write(Path media, int threads, Path gameJar) throws Exception {
+    void write(Path media, int threads, Path gameJar, WorldArtPlaces places) throws Exception {
         for (int i = 0; i < sprites; i++) if (crops[i] == null) throw new IllegalStateException("Sprite " + i + " was never drawn");
         if (!depthReceived.equals(depthSprites)) throw new IllegalStateException("Some depth sprites never received their depth");
         ImageIO.setUseCache(false);
@@ -323,8 +324,8 @@ final class WorldArtWriter implements WorldArtBuilder.Sink, AutoCloseable {
         var pool = Executors.newFixedThreadPool(threads);
         try {
             Files.createDirectories(media.resolve("texturepacks"));
-            writePack(media.resolve("texturepacks").resolve(PACK + ".pack"), pool, threads, true);
-            writeDepth(media, pool, true);
+            writePack(media.resolve("texturepacks").resolve(PACK + ".pack"), pool, threads, true, places);
+            writeDepth(media, pool, true, gameJar != null);
             if (gameJar != null) writeStream(media, pool, threads, gameJar);
         } finally {
             pool.shutdownNow();
@@ -346,8 +347,8 @@ final class WorldArtWriter implements WorldArtBuilder.Sink, AutoCloseable {
         var pool = Executors.newFixedThreadPool(threads);
         try {
             Files.createDirectories(media.resolve("texturepacks"));
-            writePack(media.resolve("texturepacks").resolve(PACK + ".pack"), pool, threads, false);
-            writeDepth(media, pool, false);
+            writePack(media.resolve("texturepacks").resolve(PACK + ".pack"), pool, threads, false, null);
+            writeDepth(media, pool, false, false);
         } finally {
             pool.shutdownNow();
             if (!pool.awaitTermination(30, TimeUnit.SECONDS)) throw new IOException("World texture workers did not stop");
@@ -357,9 +358,10 @@ final class WorldArtWriter implements WorldArtBuilder.Sink, AutoCloseable {
     /**
      * Distinct rectangles in the order they first appear among sprites sorted
      * tallest first, then widest (as the unshared pack placed them), filled
-     * onto pages a shelf at a time; each lists every sprite showing it.
+     * onto pages a shelf at a time; each lists every sprite showing it. With
+     * places, pages follow the map instead and an index of them is written.
      */
-    private void writePack(Path path, ExecutorService pool, int threads, boolean shared) throws Exception {
+    private void writePack(Path path, ExecutorService pool, int threads, boolean shared, WorldArtPlaces places) throws Exception {
         Integer[] order = new Integer[sprites];
         for (int i = 0; i < sprites; i++) order[i] = i;
         Arrays.sort(order, (p, q) -> crops[q][3] != crops[p][3] ? crops[q][3] - crops[p][3] : crops[q][2] - crops[p][2]);
@@ -370,6 +372,27 @@ final class WorldArtWriter implements WorldArtBuilder.Sink, AutoCloseable {
         }
         var pages = new ArrayList<List<Placed>>();
         var current = new ArrayList<Placed>();
+        int size = places == null ? PAGE : WorldArtPlaces.PAGE;
+        String prefix = PACK + (places == null ? "_shared_" : "_place_");
+        if (places != null) {
+            // Colour ids follow the order threads drew in, so pictures are numbered afresh to lay out the same every time.
+            int[] pictureOf = new int[sprites], width = new int[firstOf.size()], height = new int[firstOf.size()];
+            int n = 0;
+            for (var showing : firstOf.values()) {
+                for (int sprite : showing) pictureOf[sprite] = n;
+                width[n] = crops[showing.get(0)][2];
+                height[n++] = crops[showing.get(0)][3];
+            }
+            var layout = places.lay(pictureOf, width, height);
+            for (int p = 0; p < layout.pages(); p++) pages.add(new ArrayList<>());
+            n = 0;
+            for (var entry : firstOf.entrySet()) {
+                pages.get(layout.page()[n]).add(new Placed(entry.getKey(), layout.x()[n], layout.y()[n], entry.getValue()));
+                n++;
+            }
+            WorldArtPlaces.writeIndex(path.resolveSibling("../gielinor-pages/pages.tsv").normalize(), PACK, prefix, layout);
+            firstOf.clear();
+        }
         int x = 0, y = 0, shelf = 0;
         for (var entry : firstOf.entrySet()) {
             int[] crop = crops[entry.getValue().get(0)];
@@ -400,18 +423,18 @@ final class WorldArtWriter implements WorldArtBuilder.Sink, AutoCloseable {
                 while (next < pages.size() && pending.size() < threads * 2) {
                     var page = pages.get(next++);
                     pending.add(pool.submit(() -> {
-                        var atlas = new BufferedImage(PAGE, PAGE, BufferedImage.TYPE_INT_ARGB);
+                        var atlas = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
                         int[] target = ((DataBufferInt) atlas.getRaster().getDataBuffer()).getData();
                         for (var placed : page) {
                             int[] crop = crops[placed.sprites().get(0)];
                             int[] pixels = inflate(load(colourPixels.get(placed.colour())), crop[2] * crop[3]);
-                            for (int row = 0; row < crop[3]; row++) System.arraycopy(pixels, row * crop[2], target, (placed.y() + row) * PAGE + placed.x(), crop[2]);
+                            for (int row = 0; row < crop[3]; row++) System.arraycopy(pixels, row * crop[2], target, (placed.y() + row) * size + placed.x(), crop[2]);
                         }
                         return png(atlas);
                     }));
                 }
                 var page = pages.get(written);
-                writeString(out, PACK + "_shared_" + written);
+                writeString(out, prefix + written);
                 int count = 0;
                 for (var placed : page) count += placed.sprites().size();
                 writeInt(out, count);
@@ -433,14 +456,20 @@ final class WorldArtWriter implements WorldArtBuilder.Sink, AutoCloseable {
     /**
      * One atlas per sheet holding only representative depth frames (the first
      * sprite in atlas order with each distinct frame), and the assignment
-     * file pointing every other sprite at its representative.
+     * file pointing every other sprite at its representative. Streamed worlds
+     * get stand-in atlases: the game only needs the files to be there.
      */
-    private void writeDepth(Path media, ExecutorService pool, boolean shared) throws Exception {
+    private void writeDepth(Path media, ExecutorService pool, boolean shared, boolean streamed) throws Exception {
         Path folder = media.resolve("depthmaps");
         Files.createDirectories(folder);
         var tasks = new ArrayList<Future<?>>();
+        byte[] standIn = streamed ? DepthPng.encode(new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB)) : null;
         for (int s = 0; s < (sprites + PER_SHEET - 1) / PER_SHEET; s++) {
             int sheet = s;
+            if (streamed) {
+                Files.write(folder.resolve("DEPTH_" + sheet(sheet) + ".png"), standIn);
+                continue;
+            }
             tasks.add(pool.submit(() -> {
                 int count = Math.min(PER_SHEET, sprites - sheet * PER_SHEET);
                 var atlas = new BufferedImage(8 * 128, ((count + 7) / 8) * 256, BufferedImage.TYPE_INT_ARGB);
@@ -472,7 +501,7 @@ final class WorldArtWriter implements WorldArtBuilder.Sink, AutoCloseable {
     }
 
     /** Game classes the stream runtime changes; it refuses to run on others than those the store was built for. */
-    private static final List<String> STREAM_CLASSES = List.of("zombie/tileDepth/TileDepthTexture", "zombie/tileDepth/TileDepthTextures",
+    static final List<String> STREAM_CLASSES = List.of("zombie/tileDepth/TileDepthTexture", "zombie/tileDepth/TileDepthTextures",
         "zombie/tileDepth/TilesetDepthTexture", "zombie/core/textures/Texture", "zombie/core/textures/TextureID", "zombie/iso/IsoMetaGrid");
 
     /**
@@ -484,25 +513,6 @@ final class WorldArtWriter implements WorldArtBuilder.Sink, AutoCloseable {
      * as little-endian 16 bit, deflated.
      */
     private void writeStream(Path media, ExecutorService pool, int threads, Path gameJar) throws Exception {
-        var files = new TreeMap<String, String>();
-        try (var atlases = Files.list(media.resolve("depthmaps"))) {
-            for (Path atlas : atlases.filter(p -> p.getFileName().toString().startsWith("DEPTH_original_geometry_")).sorted().toList())
-                files.put("depthmaps/" + atlas.getFileName(), fileSha(atlas));
-        }
-        files.put("tileDepthTextureAssignments.txt", fileSha(media.resolve("tileDepthTextureAssignments.txt")));
-        var receipt = new StringBuilder("{\n  \"schema\": 1,\n  \"builtBy\": \"player world build\",\n  \"sourceFrames\": ");
-        int sourceFrames = 0;
-        for (int d : depthOf) if (d >= 0) sourceFrames++;
-        receipt.append(sourceFrames).append(",\n  \"uniqueFrames\": ").append(depthPixels.size()).append(",\n  \"files\": {");
-        String separator = "\n";
-        for (var file : files.entrySet()) {
-            receipt.append(separator).append("    \"").append(file.getKey()).append("\": \"").append(file.getValue()).append('"');
-            separator = ",\n";
-        }
-        receipt.append("\n  }\n}\n");
-        Path receiptPath = media.resolve("world-depth-receipt.json");
-        Files.writeString(receiptPath, receipt, StandardCharsets.UTF_8);
-
         Path store = media.resolve("gielinor-depth");
         Files.createDirectories(store);
         var sheets = sheetOrder(sprites);
@@ -545,11 +555,26 @@ final class WorldArtWriter implements WorldArtBuilder.Sink, AutoCloseable {
                 }
             }
         }
+        var files = new TreeMap<String, String>();
+        for (String name : List.of("gielinor-depth/frames.bin", "gielinor-depth/frames.tsv", "tileDepthTextureAssignments.txt"))
+            files.put(name, fileSha(media.resolve(name)));
+        var receipt = new StringBuilder("{\n  \"schema\": 1,\n  \"builtBy\": \"player world build\",\n  \"sourceFrames\": ");
+        int sourceFrames = 0;
+        for (int d : depthOf) if (d >= 0) sourceFrames++;
+        receipt.append(sourceFrames).append(",\n  \"uniqueFrames\": ").append(depthPixels.size()).append(",\n  \"files\": {");
+        String separator = "\n";
+        for (var file : files.entrySet()) {
+            receipt.append(separator).append("    \"").append(file.getKey()).append("\": \"").append(file.getValue()).append('"');
+            separator = ",\n";
+        }
+        receipt.append("\n  }\n}\n");
+        Path receiptPath = media.resolve("world-depth-receipt.json");
+        Files.writeString(receiptPath, receipt, StandardCharsets.UTF_8);
         var binding = new TreeMap<String, String>();
         binding.put("schema", "1");
         binding.put("sourceReceiptSHA256", fileSha(receiptPath));
-        binding.put("framesIndexSHA256", fileSha(store.resolve("frames.tsv")));
-        binding.put("framesDataSHA256", fileSha(store.resolve("frames.bin")));
+        binding.put("framesIndexSHA256", files.get("gielinor-depth/frames.tsv"));
+        binding.put("framesDataSHA256", files.get("gielinor-depth/frames.bin"));
         for (int s = 0; s < (sprites + PER_SHEET - 1) / PER_SHEET; s++)
             binding.put("rows." + sheet(s), String.valueOf((Math.min(PER_SHEET, sprites - s * PER_SHEET) + 7) / 8));
         try (var jar = new java.util.zip.ZipFile(gameJar.toFile())) {

@@ -46,6 +46,8 @@ spell("camelot", "Camelot Teleport", 45, 55.5, {{"AirRune", 5}, {"LawRune", 1}},
 spell("ardougne", "Ardougne Teleport", 51, 61, {{"WaterRune", 2}, {"LawRune", 2}}, {to = {2662, 3306, 0}})
 spell("watchtower", "Watchtower Teleport", 58, 68, {{"EarthRune", 2}, {"LawRune", 2}}, {to = {2549, 3114, 0}})
 spell("trollheim", "Trollheim Teleport", 61, 68, {{"FireRune", 2}, {"LawRune", 2}}, {to = {2891, 3679, 0}})
+spell("moonclan", "Moonclan Teleport", 69, 66, {{"AstralRune", 2}, {"EarthRune", 2}, {"LawRune", 1}}, {to = {2113, 3915, 0}})
+spell("ourania", "Ourania Teleport", 71, 69, {{"AstralRune", 2}, {"EarthRune", 6}, {"LawRune", 1}}, {to = {2467, 3247, 0}})
 
 spell("bananas", "Bones to Bananas", 15, 25, {{"EarthRune", 2}, {"WaterRune", 2}, {"NatureRune", 1}}, {item = "bananas", gives = "Base.Banana"})
 spell("low alchemy", "Low Level Alchemy", 21, 31, {{"FireRune", 3}, {"NatureRune", 1}}, {item = "alchemy", worth = 0.4})

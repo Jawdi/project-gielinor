@@ -181,9 +181,31 @@ local function praying()
     end})
 end
 
+-- Runes are made at the ruins above the original's altars, which its people need a talisman to go into. Runecrafting is
+-- part of Magic here. All the essence a character has goes in at once, as it does in the original.
+local function runecrafting()
+    local pure, any = {"PureEssence"}, {"RuneEssence", "PureEssence"}
+    -- rune, the ruins' or altar's number, level, experience, levels for each extra rune from an essence, essence it takes
+    local altars = {
+        {"Air", 28914, 1, 5, 11, any}, {"Mind", 29094, 2, 5.5, 14, any}, {"Water", 29096, 5, 6, 19, any}, {"Earth", 29098, 9, 6.5, 26, any},
+        {"Fire", 30371, 14, 7, 35, any}, {"Body", 30373, 20, 7.5, 46, any}, {"Cosmic", 31607, 27, 8, 59, pure}, {"Chaos", 34742, 35, 8.5, 74, pure},
+        {"Astral", 34771, 40, 8.7, 82, pure}, {"Nature", 32491, 44, 9, 91, pure}, {"Law", 32489, 54, 9.5, 95, pure}, {"Blood", 43476, 77, 10.5, 100, pure},
+        {"Wrath", 34746, 95, 8, 100, pure},
+    }
+    for _, altar in ipairs(altars) do
+        add({"#" .. altar[2]}, {""}, {id="craft " .. altar[1], text="Craft " .. altar[1]:lower() .. " runes", skill="Magic", level=altar[3], xp=altar[4], extra=altar[5], all=true,
+            needs={{altar[6], 1}}, gives={{altar[1] .. "Rune", 1}}, time=300, anim="Loot"})
+    end
+    -- Ourania's altar makes any rune of whatever goes in.
+    add({"#29631"}, {""}, {id="craft any", text="Craft runes", skill="Magic", level=1, xp=8, all=true, needs={{pure, 1}}, time=300, anim="Loot",
+        oneOf={{"AirRune", 12}, {"MindRune", 12}, {"WaterRune", 12}, {"EarthRune", 12}, {"FireRune", 12}, {"BodyRune", 10}, {"CosmicRune", 8}, {"ChaosRune", 7}, {"AstralRune", 5}, {"NatureRune", 4}, {"LawRune", 3}, {"DeathRune", 2}, {"BloodRune", 1}}})
+    add({"rune essence"}, {"mine"}, {id="mine PureEssence", text="Mine pure essence", skill="Masonry", level=30, xp=5, tool="pickaxe", gives={{"PureEssence", 5}}, time=200, anim="HammerOre", sound="CraftMineralDepositHit", again=true})
+    add({"rune essence"}, {"mine"}, {id="mine RuneEssence", text="Mine rune essence", skill="Masonry", level=1, xp=5, tool="pickaxe", gives={{"RuneEssence", 5}}, time=200, anim="HammerOre", sound="CraftMineralDepositHit", again=true})
+end
+
 local function build()
     byId, byThing = {}, {}
-    mining() picking() smelting() smithing() crafting() thieving() praying()
+    mining() picking() smelting() smithing() crafting() thieving() praying() runecrafting()
 end
 
 -- The jobs at an object, by its name and each of its actions.
@@ -191,11 +213,12 @@ function T.at(thing)
     if not byThing then build() end
     local found, name = {}, thing.name:lower()
     local listed = {}
-    local function gather(action)
-        for _, job in ipairs(byThing[name .. ":" .. action] or {}) do
+    local function gather(action, by)
+        for _, job in ipairs(byThing[(by or name) .. ":" .. action] or {}) do
             if not listed[job.id] then listed[job.id] = true found[#found + 1] = job end
         end
     end
+    if thing.source then gather("", "#" .. thing.source) end
     if #thing.actions == 0 then gather("") end
     for _, action in ipairs(thing.actions) do gather(action:lower()) end
     return found
@@ -325,20 +348,27 @@ local function cook(character, job, item)
     return not burnt
 end
 
+-- The most a job that takes all there is takes at once.
+local ALL = 1000
+
 -- Does a job, wherever the world is kept.
 function T.finish(character, job, thing)
     if T.why(character, job, thing) then return false end
     local used = {}
-    for _, need in ipairs(job.needs or {}) do for _, item in ipairs(T.having(character, need)) do used[#used + 1] = item end end
+    for _, need in ipairs(job.needs or {}) do
+        for _, item in ipairs(T.having(character, job.all and {need[1], ALL, need[3]} or need)) do used[#used + 1] = item end
+    end
     if job.cook then
         if cook(character, job, used[1]) then GielinorSkills.train(character, job.skill, job.xp) end
         return true
     end
     for _, item in ipairs(used) do take(character, item) end
-    for _, gives in ipairs(job.gives or {}) do give(character, gives[1], gives[2]) end
-    if job.oneOf then give(character, pick(job.oneOf), 1) end
+    local times = job.all and #used or 1
+    local each = job.extra and 1 + math.floor(character:getPerkLevel(Perks[job.skill]) * 10 / job.extra) or 1
+    for _, gives in ipairs(job.gives or {}) do give(character, gives[1], gives[2] * times * each) end
+    if job.oneOf then for _ = 1, times do give(character, pick(job.oneOf), 1) end end
     if job.done then job.done(character, job) end
-    GielinorSkills.train(character, job.skill, job.xp)
+    GielinorSkills.train(character, job.skill, (job.xp or 0) * times)
     T.rest(job, thing)
     return true
 end

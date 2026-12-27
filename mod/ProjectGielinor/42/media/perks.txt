@@ -4,6 +4,6 @@ perk Magic
 {
     parent = Combat,
     translation = Magic,
-    xp1 = 75, xp2 = 150, xp3 = 300, xp4 = 750, xp5 = 1500,
-    xp6 = 3000, xp7 = 4500, xp8 = 6000, xp9 = 7500, xp10 = 9000,
+    xp1 = 50, xp2 = 100, xp3 = 200, xp4 = 400, xp5 = 800,
+    xp6 = 1500, xp7 = 2500, xp8 = 3500, xp9 = 4500, xp10 = 6000,
 }

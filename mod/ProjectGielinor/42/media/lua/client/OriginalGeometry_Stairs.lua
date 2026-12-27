@@ -142,6 +142,12 @@ function API.onUpdate(character)
     if arrived or open or falls then hold(character,was,x,y,fromX,fromY,z) end
 end
 Events.OnPlayerUpdate.Add(API.onUpdate)
+-- Zombies after somebody who climbs away come after them.
+local nextLook=0
+Events.OnTick.Add(function()
+    local now=getTimestampMs()
+    if now>=nextLook then nextLook=now+150 gielinorPursuit() end
+end)
 Events.OnFillWorldObjectContextMenu.Add(function(player,context,worldobjects,test)
     local character=getSpecificPlayer(player)
     if not character then return end

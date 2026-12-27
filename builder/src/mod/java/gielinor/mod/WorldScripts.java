@@ -97,6 +97,7 @@ public final class WorldScripts {
      */
     @LuaMethod(name = "gielinorStandOn", global = true)
     public static void standOn(IsoGameCharacter character, IsoGridSquare square) {
+        WorldPursuit.left(character, character.getCurrentSquare(), square);
         character.setForceX(square.x + 0.5F);
         character.setForceY(square.y + 0.5F);
         character.setZ(square.z);

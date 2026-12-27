@@ -4,7 +4,11 @@ import java.lang.instrument.Instrumentation;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import gielinor.runtime.DepthStreamAgent;
+import gielinor.runtime.LazySpriteAgent;
+import gielinor.runtime.PageAgent;
+import gielinor.runtime.Problem;
 import zombie.ZomboidFileSystem;
+import zombie.network.GameServer;
 
 /** Loads the imported world's hooks through the already approved Java loader. */
 final class WorldRuntime {
@@ -28,9 +32,11 @@ final class WorldRuntime {
             System.setProperty("gielinor.depth.modId", ContentBuild.PACK_ID);
             System.setProperty("gielinor.depth.map", "Gielinor");
             DepthStreamAgent.install(store, instrumentation);
+            LazySpriteAgent.install(instrumentation);
+            if (!GameServer.server) PageAgent.install(pack.resolve("common/media/gielinor-pages/pages.tsv"), instrumentation);
             ready = true;
-        } catch (Exception failure) {
-            throw new IllegalStateException("Cannot initialize the imported Gielinor world", failure);
+        } catch (Throwable failure) {
+            throw new Problem("Gielinor's world can't be set up", failure);
         }
     }
 }

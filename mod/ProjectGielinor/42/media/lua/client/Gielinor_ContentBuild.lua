@@ -242,13 +242,13 @@ function GielinorBuildWindow:offer(state)
             .. "Why it's built here: RuneScape's art belongs to Jagex, so the mod can't include it. Your computer "
             .. "downloads the official game data once (about 190 MB, from the OpenRS2 archive) and draws everything "
             .. "from it, the way the game itself does.\n\n"
-            .. "How long: about 20 minutes on a fast PC, longer on a slower one. It only happens once, and again only "
+            .. "How long: about 10 minutes on a fast PC, longer on a slower one. It only happens once, and again only "
             .. "when an update changes the map. Keep the game open until it finishes; you'll see each step as it goes.",
             {build, later})
     elseif state == "outdated" then
         self:show("Project Gielinor has been updated, so its content needs building again. If the update didn't "
             .. "change the map, the world drawn last time is reused and this is quick; if it did, the world is drawn "
-            .. "again (about 20 minutes on a fast PC). Start a new world after updating.", {build, later})
+            .. "again (about 10 minutes on a fast PC). Start a new world after updating.", {build, later})
     elseif state == "failed" then
         self:show("The build didn't finish: " .. gielinorBuildProgress() .. "\n\nEverything it printed is in "
             .. gielinorBuildLog() .. ".", {{"Try again", GielinorBuildWindow.startBuild}, {"Close", GielinorBuildWindow.close}})
@@ -374,6 +374,12 @@ end
 local function onMainMenuEnter()
     if not gielinorContentState then
         noJava()
+        return
+    end
+    if gielinorProblem() then
+        open():show("Gielinor's world can't run in this game, so it won't load. The mod or Zomboid may need an update."
+            .. "\n\n" .. gielinorProblem() .. "\n\nThe details are in console.txt, in your Zomboid folder.",
+            {{"OK", GielinorBuildWindow.close}})
         return
     end
     local state = gielinorContentState()

@@ -97,6 +97,12 @@ public final class ContentBuild {
         }
     }
 
+    /** Why Gielinor's world can't run in this game, or null. */
+    @LuaMethod(name = "gielinorProblem", global = true)
+    public static String problem() {
+        return gielinor.runtime.Problem.text();
+    }
+
     /** The step the build is on, or why the last one failed. */
     @LuaMethod(name = "gielinorBuildProgress", global = true)
     public static String progress() {

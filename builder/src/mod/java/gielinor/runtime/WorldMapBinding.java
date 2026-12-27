@@ -17,12 +17,13 @@ public final class WorldMapBinding {
     static Boolean priorWorldgen;
     static long key(int x,int y){return ((long)x<<32)|(y&0xffffffffL);}
     public static synchronized ArrayList<String> selectedFolders() {
-        String selected=GameClient.client?GameClient.gameMap:GameServer.server?GameServer.gameMap:Core.gameMap;
+        String selected=GameClient.client?GameClient.gameMap:GameServer.server?GameServer.gameMap:Core.gameMap();
         if(!MAP.equals(selected)||!DepthStreamRuntime.worldActive()) {
             if(active&&priorWorldgen!=null)IsoChunk.doWorldgen=priorWorldgen;
             active=false;return null;
         }
-        Core.gameMap=selected;
+        Problem.check();
+        Core.gameMap(selected);
         try {
             Path mod=Path.of(Objects.requireNonNull(System.getProperty("gielinor.depth.mod")));
             Path expected=mod.resolve("common/media/maps/"+MAP).toRealPath();
@@ -48,8 +49,9 @@ public final class WorldMapBinding {
             var params=WorldGenParams.INSTANCE;
             params.setMinXCell(minX);params.setMinYCell(minY);params.setMaxXCell(maxX);params.setMaxYCell(maxY);
             System.out.println("GIELINOR map binding: "+selected+" -> "+mapped+"; "+cells.size()+" cells; procedural background disabled");
+            MemorySaver.dropMountedLists();MemorySaver.shareProperties();
             return new ArrayList<>(List.of(MAP));
-        }catch(Exception e){throw new IllegalStateException("Selected OSRS map cannot be loaded; refusing generated-world fallback",e);}
+        }catch(Exception e){throw new Problem("Gielinor's map can't be loaded",e);}
     }
     public static boolean outsideSquare(int x,int y){return active&&!cells.contains(key(Math.floorDiv(x,256),Math.floorDiv(y,256)));}
     public static boolean outsideChunk(int x,int y){return active&&!cells.contains(key(Math.floorDiv(x,32),Math.floorDiv(y,32)));}

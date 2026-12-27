@@ -17,12 +17,63 @@ public final class DepthStreamAgent {
     static final String META="zombie/iso/IsoMetaGrid";
     static final ClassDesc MAP=ClassDesc.of("gielinor.runtime.WorldMapBinding");
     static final ClassDesc BRIDGE=ClassDesc.of("gielinor.runtime.DepthStreamRuntime");
+    static final String GRID="zombie/core/utils/BooleanGrid";
+    static final String PROPS="zombie/core/properties/PropertyContainer";
+    static final ClassDesc SAVER=ClassDesc.of("gielinor.runtime.MemorySaver");
     static final ClassDesc GPU=ClassDesc.of("gielinor.runtime.DepthGpuCache");
     static CodeTransform prepend(java.util.function.Consumer<CodeBuilder> prefix) {
         return CodeTransform.ofStateful(()->new CodeTransform() {
             boolean emitted;
             @Override public void accept(CodeBuilder builder,CodeElement element){if(!emitted){emitted=true;prefix.accept(builder);}builder.with(element);}
         });
+    }
+    /** The game's bit grid, reading grids of both kinds and unpacking one before anything else is done with it. Fails if it isn't the class we know. */
+    private static byte[] packedGrid(byte[] bytes) {
+            var model=ClassFile.of().parse(bytes);
+            var grid=ClassDesc.of(GRID.replace('/','.'));var ints=ClassDesc.ofDescriptor("[I");var INT=java.lang.constant.ConstantDescs.CD_int;
+            var fields=model.fields().stream().map(f->f.fieldName().stringValue()+f.fieldType().stringValue()).collect(java.util.stream.Collectors.toSet());
+            var whole=java.util.Set.of("clone()Lzombie/core/utils/BooleanGrid;","copy(Lzombie/core/utils/BooleanGrid;)V","clear()V","fill()V","setValue(IIZ)V","LoadFromByteBuffer(Ljava/nio/ByteBuffer;)V","PutToByteBuffer(Ljava/nio/ByteBuffer;)V");
+            var known=new java.util.HashSet<>(whole);known.addAll(java.util.List.of("getValue(II)Z","getIndex(II)I","getWidth()I","getHeight()I","toString()Ljava/lang/String;","<init>(II)V","clone()Ljava/lang/Object;"));
+            var methods=model.methods().stream().map(m->m.methodName().stringValue()+m.methodType().stringValue()).collect(java.util.stream.Collectors.toSet());
+            if(!methods.equals(known)||!fields.containsAll(java.util.List.of("value[I","widthI","heightI","bitWidthI")))throw new IllegalStateException("another game version's grid");
+            byte[] changed=ClassFile.of().transformClass(model,(builder,element)->{
+                if(!(element instanceof MethodModel method)){builder.with(element);return;}
+                String name=method.methodName().stringValue()+method.methodType().stringValue();
+                if(name.equals("getValue(II)Z"))builder.transformMethod(method,(mb,me)->{
+                    if(me instanceof CodeModel)mb.withCode(b->b.aload(0).getfield(grid,"value",ints).aload(0).getfield(grid,"width",INT).aload(0).getfield(grid,"height",INT).aload(0).getfield(grid,"bitWidth",INT)
+                        .iload(1).iload(2).invokestatic(SAVER,"get",MethodTypeDesc.ofDescriptor("([IIIIII)Z")).ireturn());else mb.with(me);
+                });
+                else if(whole.contains(name))builder.transformMethod(method,(mb,me)->{
+                    if(me instanceof CodeModel code)mb.withCode(b->{
+                        for(int i=0;i<(name.startsWith("copy(")?2:1);i++) {
+                            int at=i;
+                            b.aload(at).getfield(grid,"value",ints).arraylength().aload(at).getfield(grid,"width",INT).aload(at).getfield(grid,"height",INT).imul()
+                                .ifThen(Opcode.IF_ICMPNE,packed->packed.aload(at).invokestatic(SAVER,"unpack",MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;)V")));
+                        }
+                        code.forEach(b::with);
+                    });else mb.with(me);
+                });
+                else builder.with(element);
+            });
+            return changed;
+    }
+    /** The game's sprite properties, taking their own lists before a change. Fails if it isn't the class we know. */
+    private static byte[] ownedProperties(byte[] bytes) {
+            var model=ClassFile.of().parse(bytes);
+            var changes=java.util.Set.of("AddProperties(Lzombie/core/properties/PropertyContainer;)V","Clear()V","set(Ljava/lang/String;Ljava/lang/String;Z)V","unset(Ljava/lang/String;)V");
+            // Every method that calls one of the table's own that change it.
+            var found=new java.util.HashSet<String>();
+            for(var method:model.methods())method.code().ifPresent(code->code.forEach(e->{
+                if(e instanceof java.lang.classfile.instruction.InvokeInstruction call&&java.util.Set.of("put","putIfAbsent","putAll","remove","removeAt","clear","transformValues","retainEntries","increment","adjustValue","adjustOrPutValue","compact").contains(call.name().stringValue())
+                    &&(call.owner().asInternalName().equals(PROPS)||call.owner().asInternalName().startsWith("gnu/trove/")))found.add(method.methodName().stringValue()+method.methodType().stringValue());
+            }));
+            if(!found.equals(changes))throw new IllegalStateException("another game version's sprite properties");
+            byte[] changed=ClassFile.of().transformClass(model,(builder,element)->{
+                if(element instanceof MethodModel method&&changes.contains(method.methodName().stringValue()+method.methodType().stringValue()))builder.transformMethod(method,(mb,me)->{
+                    if(me instanceof CodeModel code)mb.withCode(b->{b.aload(0).invokestatic(SAVER,"own",MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;)V"));code.forEach(b::with);});else mb.with(me);
+                });else builder.with(element);
+            });
+            return changed;
     }
     public static void premain(String args, Instrumentation instrumentation) throws Exception {
         install(Path.of(args), instrumentation);
@@ -41,8 +92,10 @@ public final class DepthStreamAgent {
         }
         var transformer = new ClassFileTransformer() {
             @Override public byte[] transform(ClassLoader loader,String name,Class<?> type,ProtectionDomain domain,byte[] bytes) throws IllegalClassFormatException {
-                if(!expected.containsKey(name))return null;
+                if(!expected.containsKey(name)&&!GRID.equals(name)&&!PROPS.equals(name))return null;
                 try {
+                    if(GRID.equals(name))return packedGrid(bytes);
+                    if(PROPS.equals(name))return ownedProperties(bytes);
                     String actual=java.util.HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
                     // The VM can reorder constant-pool entries when reconstructing
                     // an already loaded class. Pin disk resources above, and check
@@ -81,6 +134,15 @@ public final class DepthStreamAgent {
                         });else builder.with(element);
                     });
                     if(IDS.equals(name)||TEX.equals(name))return ClassFile.of().transformClass(model,(builder,element)->{
+                        if(IDS.equals(name)&&element instanceof MethodModel method&&method.methodName().equalsString("setImageData")) {
+                            builder.transformMethod(method,(mb,me)->{
+                                if(me instanceof CodeModel code)mb.withCode(b->code.forEach(e->{
+                                    if(e instanceof java.lang.classfile.instruction.ReturnInstruction)b.aload(0).invokestatic(SAVER,"loaded",MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;)V"));
+                                    b.with(e);
+                                }));else mb.with(me);
+                            });
+                            return;
+                        }
                         if(element instanceof MethodModel method&&java.util.Set.of("getID","bind","bindInternal").contains(method.methodName().stringValue()))
                             builder.transformMethod(method,(mb,me)->{
                                 if(me instanceof CodeModel code)mb.withCode(b->{b.aload(0).invokestatic(GPU,TEX.equals(name)?"ensureTexture":"ensure",MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;)V"));code.forEach(b::with);});else mb.with(me);
@@ -100,7 +162,7 @@ public final class DepthStreamAgent {
                                     @Override public void accept(CodeBuilder b,CodeElement e){
                                         if(!started){started=true;
                                             if(loading)b.aload(0).invokestatic(BRIDGE,"deferLoad",MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;)Z")).ifThen(Opcode.IFNE,yes->yes.return_());
-                                            else if(getting)b.aload(0).invokestatic(BRIDGE,"prepare",MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;)V"));
+                                            else if(!getting)b.aload(0).invokestatic(BRIDGE,"upload",MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;)V"));
                                         }
                                         if(getting&&e instanceof java.lang.classfile.instruction.ReturnInstruction r&&r.opcode()==Opcode.ARETURN)
                                             b.dup().aload(0).swap().invokestatic(GPU,"register",MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;Ljava/lang/Object;)V"));
@@ -118,11 +180,13 @@ public final class DepthStreamAgent {
                 } catch(Exception e) {
                     // Instrumentation ignores transformer exceptions. Invalid class bytes
                     // force class loading to stop instead of silently using eager loading.
-                    e.printStackTrace();return new byte[]{0};
+                    new Problem("Can't change the game's "+name,e);return new byte[]{0};
                 }
             }
         };
         instrumentation.addTransformer(transformer, true);
+        // Before the page hook, which packs grids only once they can be read packed.
+        instrumentation.retransformClasses(Class.forName(GRID.replace('/','.')),Class.forName(PROPS.replace('/','.')));
         var loaded = new java.util.ArrayList<Class<?>>();
         for (Class<?> type : instrumentation.getAllLoadedClasses()) {
             if (expected.containsKey(type.getName().replace('.', '/'))) {

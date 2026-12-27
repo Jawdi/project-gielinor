@@ -66,7 +66,6 @@ public final class DepthGpuCache {
     static void restore(Entry entry) {
         synchronized(entries){if(entry.resident||entry.restoring)return;entry.restoring=true;}
         try {
-            DepthStreamRuntime.materialize(entry.depth);
             generate.invoke(entry.texture,false);
             upload.invoke(entry.depth);
             restorations++;

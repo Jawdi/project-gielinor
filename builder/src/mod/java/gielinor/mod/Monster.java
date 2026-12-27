@@ -1,11 +1,16 @@
 package gielinor.mod;
 
 import java.lang.reflect.Field;
+import zombie.CombatManager;
+import zombie.characters.IsoGameCharacter;
 import zombie.characters.action.ActionGroup;
 import zombie.characters.animals.AnimalDefinitions;
 import zombie.characters.animals.IsoAnimal;
 import zombie.characters.animals.behavior.BaseAnimalBehavior;
+import zombie.combat.CombatConfig;
+import zombie.combat.CombatConfigKey;
 import zombie.core.random.Rand;
+import zombie.inventory.types.HandWeapon;
 import zombie.iso.IsoCell;
 import zombie.iso.IsoGridSquare;
 
@@ -47,6 +52,16 @@ public final class Monster extends IsoAnimal {
     @Override
     public float calcDamage() {
         return Rand.Next(0F, adef.baseDmg) * mind().struck();
+    }
+
+    /** The game takes three quarters off what weapons do to animals, as it does for people. These take as much as a zombie does. */
+    @Override
+    public void hitConsequences(HandWeapon weapon, IsoGameCharacter wielder, boolean ignored, float damage, boolean remote) {
+        if (weapon != null) {
+            CombatConfig config = CombatManager.getInstance().getCombatConfig();
+            damage *= config.get(CombatConfigKey.NON_PLAYER_RECEIVED_DAMAGE_MULTIPLIER) / config.get(CombatConfigKey.PLAYER_RECEIVED_DAMAGE_MULTIPLIER);
+        }
+        super.hitConsequences(weapon, wielder, ignored, damage, remote);
     }
 
     /** Keeps it where it is for some seconds, while somebody's at it with shears. */

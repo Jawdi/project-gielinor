@@ -3,6 +3,7 @@ package gielinor.mod;
 import java.lang.instrument.Instrumentation;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import gielinor.runtime.CreatureBones;
 import gielinor.runtime.DepthStreamAgent;
 import gielinor.runtime.LazySpriteAgent;
 import gielinor.runtime.PageAgent;
@@ -34,6 +35,7 @@ final class WorldRuntime {
             System.setProperty("gielinor.depth.map", "Gielinor");
             DepthStreamAgent.install(store, instrumentation);
             LazySpriteAgent.install(instrumentation);
+            CreatureBones.install(instrumentation);
             if (!GameServer.server) {
                 PageAgent.install(pack.resolve("common/media/gielinor-pages/pages.tsv"), instrumentation);
                 UndergroundAgent.install(instrumentation);

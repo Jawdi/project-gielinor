@@ -141,8 +141,8 @@ local function makePerson(zombie, look)
     local visual = zombie:getHumanVisual()
     GielinorBody.clearBody(visual)
     visual:addBodyVisualFromItemType(look.piece)
-    -- What they hold is the real thing, the worse for wear.
-    if look.hand and not zombie:getPrimaryHandItem() then
+    -- What they hold is the real thing, the worse for wear. What only a boss leaves, only a boss has.
+    if look.hand and not zombie:getPrimaryHandItem() and not GielinorMonsters.uniques[look.hand] then
         local item = instanceItem(look.hand)
         if item then
             item:setCondition(math.max(1, math.floor(item:getConditionMax() * ZombRandFloat(0.1, 0.5))), false)

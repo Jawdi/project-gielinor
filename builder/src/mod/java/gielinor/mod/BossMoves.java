@@ -37,7 +37,7 @@ final class BossMoves {
         Map.entry("obor", tremor(3, "earth")), Map.entry("kree_arra", tremor(4, "air")));
 
     /** How far apart several fall, in squares, and how much of the worst a plain blow does one of these always does. */
-    private static final float SPREAD = 3.5F, FELT = 0.7F;
+    private static final float SPREAD = 3.5F, FELT = 0.5F;
     private static final float VENOM_POISON = 15;
     /** How much of itself Guthan gets back, how much wind Torag and Venenatis take out of people, and how hard Verac's flail is through armour. */
     private static final float HEALS = 0.08F, TIRES = 0.12F, THROUGH = 6;

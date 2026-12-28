@@ -82,9 +82,11 @@ public final class WorldMonsters {
     private static WorldTables.Places<Spawn> spawns;
     private static Map<String, Kind> kinds;
     private static final Map<Spawn, Monster> living = new HashMap<>();
-    private static final String SKELETON = "GielinorMonster_";
+    static final String SKELETON = "GielinorMonster_";
     private static Object cell;
     private static boolean animated;
+    /** Whether this world's creatures' animations have been made smaller. */
+    private static boolean shared;
     private static long nextLook;
 
     private WorldMonsters() {
@@ -168,9 +170,14 @@ public final class WorldMonsters {
             cell = world;
             living.clear();
             nextLook = 0;
+            shared = false;
         }
         if (!animated()) {
             return 0;
+        }
+        if (!shared && !ModelManager.instance.isLoadingAnimations()) {
+            MonsterClips.share();
+            shared = true;
         }
         long clock = System.currentTimeMillis();
         if (clock < nextLook) {

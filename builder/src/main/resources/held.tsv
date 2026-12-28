@@ -1,6 +1,6 @@
 model	items	what
 491	34037	hammer
-496	540	spear
+496	Spade	spade
 536	12765	cleaver
 553	534	staff
 3711	534	staff
@@ -30,7 +30,7 @@ model	items	what
 27647	550	battleaxe
 34291	542	warhammer
 34653	518	longsword
-38289	540	spear
+38289	Spade	spade
 38290	534	staff
 38292	36313	hasta
 38293	36313	hasta

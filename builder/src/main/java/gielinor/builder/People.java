@@ -7,6 +7,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import net.runelite.cache.NpcManager;
@@ -26,12 +27,16 @@ final class People {
 
     /**
      * The items people have in their hands, by the models of them held. Most of what people carry is an item's own model;
-     * for the rest, copies made for one of them, held.tsv has the model of the items they're copies of.
+     * for the rest, copies made for one of them, held.tsv has the model of the items they're copies of, or an item's own
+     * type if nobody wields it in the game.
      */
     private static final class Hands {
+        /** Two looks this near are the same to the eye, of 765. */
+        private static final double ALIKE = 3;
         private final ItemModels models;
         private final Map<Integer, Map<String, ItemDefinition>> items = new HashMap<>();
         private final Map<Integer, Integer> copies = new HashMap<>();
+        private final Map<Integer, String> named = new HashMap<>();
 
         Hands(ItemModels models, Map<String, ItemDefinition> held) throws IOException {
             this.models = models;
@@ -43,23 +48,33 @@ final class People {
                 }
             });
             for (String[] row : Monsters.table("/held.tsv")) {
-                copies.put(Integer.parseInt(row[0]), Integer.parseInt(row[1]));
+                int model = Integer.parseInt(row[0]);
+                if (Character.isDigit(row[1].charAt(0))) {
+                    copies.put(model, Integer.parseInt(row[1]));
+                } else if (held.containsKey(row[1])) {
+                    named.put(model, row[1]);
+                } else {
+                    throw new IOException("held.tsv has an item the pack hasn't: " + row[1]);
+                }
             }
         }
 
         /** The item a model of someone's is, the nearest in colour of those that share it, or null. */
         String of(NpcDefinition npc, int model) throws IOException {
+            if (named.containsKey(model)) {
+                return named.get(model);
+            }
             var like = items.get(copies.getOrDefault(model, model));
             if (like == null) {
                 return null;
             }
-            double[] colour = colour(new int[] {model}, npc.recolorToFind, npc.recolorToReplace);
+            var colours = models.creature(new int[] {model}, npc.recolorToFind, npc.recolorToReplace).colours;
             String best = null;
             double nearest = Double.MAX_VALUE;
-            for (var item : like.entrySet()) {
-                double[] other = colour(new int[] {item.getValue().maleModel0}, item.getValue().colorFind, item.getValue().colorReplace);
-                double away = Math.hypot(Math.hypot(colour[0] - other[0], colour[1] - other[1]), colour[2] - other[2]);
-                if (away < nearest) {
+            // The most ordinary first, which the game made first: a plain staff before an enchanted one that looks the same.
+            for (var item : like.entrySet().stream().sorted(java.util.Comparator.comparingInt(e -> e.getValue().id)).toList()) {
+                double away = apart(colours, models.creature(new int[] {item.getValue().maleModel0}, item.getValue().colorFind, item.getValue().colorReplace).colours);
+                if (away < nearest - ALIKE) {
                     nearest = away;
                     best = item.getKey();
                 }
@@ -67,13 +82,20 @@ final class People {
             return best;
         }
 
-        private double[] colour(int[] model, short[] from, short[] to) throws IOException {
-            double[] sum = new double[3];
-            var colours = models.creature(model, from, to).colours;
-            for (int colour : colours) {
-                for (int k = 0; k < 3; k++) {
-                    sum[k] += (colour >> 16 - 8 * k & 255) / (double) colours.size();
+        /** How far apart two models' colours are: face by face if they're one model, or else all in all. */
+        private static double apart(List<Integer> one, List<Integer> other) {
+            double sum = 0;
+            if (one.size() == other.size()) {
+                for (int f = 0; f < one.size(); f++) {
+                    for (int k = 0; k < 24; k += 8) {
+                        sum += Math.abs((one.get(f) >> k & 255) - (other.get(f) >> k & 255)) / (double) one.size();
+                    }
                 }
+                return sum;
+            }
+            for (int k = 0; k < 24; k += 8) {
+                int shift = k;
+                sum += Math.abs(one.stream().mapToInt(c -> c >> shift & 255).average().orElse(0) - other.stream().mapToInt(c -> c >> shift & 255).average().orElse(0));
             }
             return sum;
         }

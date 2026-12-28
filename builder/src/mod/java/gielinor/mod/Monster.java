@@ -57,10 +57,11 @@ public final class Monster extends IsoAnimal {
     }
 
     /**
-     * The most a blow takes off somebody's health, of 100: a rat's 1.6, a lesser demon's 8, General Graardor's 34. The game
-     * has an animal hurt one part of the body, which costs next to nothing if it's a hand or a foot, so these take it off all over.
+     * The most a blow takes off somebody's health, of 100: a rat's 1.6, a lesser demon's 8, General Graardor's 32. The game
+     * has an animal hurt one part of the body, which costs next to nothing if it's a hand or a foot, so these take it off all
+     * over. Those that strike fast do less with each blow, or somebody standing still would last a few seconds.
      */
-    private static final double HURTS = 1.6, HURTS_LESS = 0.75;
+    private static final double HURTS = 1.6, HURTS_LESS = 0.75, MOST_A_TICK = 5.4;
     /** The share of what gets past clothes that the best of armour turns aside, and how much less it does against a spell. */
     private static final float TURNS = 0.6F, SPELLS = 0.5F;
 
@@ -79,7 +80,7 @@ public final class Monster extends IsoAnimal {
                 return;
             }
         }
-        float harm = (float) (HURTS * Math.pow(kind.hit(), HURTS_LESS)) * share;
+        float harm = (float) Math.min(HURTS * Math.pow(kind.hit(), HURTS_LESS), MOST_A_TICK * kind.ticks()) * share;
         player.getBodyDamage().ReduceGeneralHealth(harm);
         player.setHaloNote(String.valueOf(Math.max(1, Math.round(harm))), 235, 45, 35, SHOWN);
     }

@@ -31,31 +31,39 @@ final class WorldArtBuilder {
      */
     static final int DRAWING = 1;
 
-    /** Hash the code actually loaded, including the cache reader's code. */
+    /** A name for the code that draws: this class and every one of the builder's and the cache library's it leads to. What else the builder does isn't part of it. */
     static String drawingIdentity() throws Exception {
-        var digest = java.security.MessageDigest.getInstance("SHA-256");
-        var programs = new LinkedHashSet<java.nio.file.Path>();
-        for (Class<?> type : List.of(WorldArtBuilder.class, Store.class))
-            programs.add(java.nio.file.Path.of(type.getProtectionDomain().getCodeSource().getLocation().toURI()).toRealPath());
-        for (var program : programs)
-            digest.update(codeIdentity(program).getBytes(java.nio.charset.StandardCharsets.US_ASCII));
-        return HexFormat.of().formatHex(digest.digest());
+        var loader = WorldArtBuilder.class.getClassLoader();
+        return codeIdentity(WorldArtBuilder.class.getName().replace('.', '/'), name -> {
+            try (var code = loader.getResourceAsStream(name + ".class")) {
+                return code == null ? null : code.readAllBytes();
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        });
     }
 
-    static String codeIdentity(java.nio.file.Path program) throws Exception {
-        if (java.nio.file.Files.isRegularFile(program)) return WorldRecipe.sha(program);
-        if (!java.nio.file.Files.isDirectory(program)) throw new java.io.IOException("Drawing code is missing: " + program);
+    /** The builder's and the cache library's classes, as the code of others names them. */
+    private static final java.util.regex.Pattern OURS = java.util.regex.Pattern.compile("(?:gielinor/builder|net/runelite/cache)/[\\w$/]+");
+
+    /** The digest of a class and of all it leads to, given each one's code by its name (null for names that aren't classes). */
+    static String codeIdentity(String first, java.util.function.Function<String, byte[]> code) throws Exception {
+        if (code.apply(first) == null) throw new java.io.IOException("Drawing code is missing: " + first);
+        var found = new TreeMap<String, byte[]>();
+        var next = new ArrayDeque<>(List.of(first));
+        while (!next.isEmpty()) {
+            String name = next.remove();
+            byte[] bytes = found.containsKey(name) ? null : code.apply(name);
+            if (bytes == null) continue;
+            found.put(name, bytes);
+            var names = OURS.matcher(new String(bytes, java.nio.charset.StandardCharsets.ISO_8859_1));
+            while (names.find()) next.add(names.group());
+        }
         var digest = java.security.MessageDigest.getInstance("SHA-256");
-        try (var paths = java.nio.file.Files.walk(program)) {
-            var classes = paths.filter(java.nio.file.Files::isRegularFile)
-                .filter(p -> p.getFileName().toString().endsWith(".class"))
-                .sorted(Comparator.comparing(p -> program.relativize(p).toString().replace('\\', '/'))).toList();
-            if (classes.isEmpty()) throw new java.io.IOException("Drawing code has no classes: " + program);
-            for (var file : classes) {
-                digest.update(program.relativize(file).toString().replace('\\', '/').getBytes(java.nio.charset.StandardCharsets.UTF_8));
-                digest.update((byte) 0);
-                digest.update(HexFormat.of().parseHex(WorldRecipe.sha(file)));
-            }
+        for (var each : found.entrySet()) {
+            digest.update(each.getKey().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            digest.update((byte) 0);
+            digest.update(java.security.MessageDigest.getInstance("SHA-256").digest(each.getValue()));
         }
         return HexFormat.of().formatHex(digest.digest());
     }

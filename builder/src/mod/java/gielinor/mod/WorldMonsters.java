@@ -66,6 +66,8 @@ public final class WorldMonsters {
     static final String TYPE = "gielinor_";
     /** The event the mod's scripts hear when one shoots, casts or breathes fire: who, at whom, and what. */
     static final String SHOT = "OnGielinorShot";
+    /** The one they hear when a creature loses a share of its health, or a player some of theirs to a creature: who, and how much. */
+    static final String HURT = "OnGielinorHurt";
     /** How near a player brings a monster into the world, and how far off it leaves it, in squares; and the most at once. */
     private static final int NEAR = 44, FAR = 60, MOST = 48;
     /** How many come into the world in one go (each takes the game some milliseconds to make), and how long between looks when there are none to come, in milliseconds. */

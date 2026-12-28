@@ -43,6 +43,10 @@ final class IconRenderer {
         };
     }
 
+    SpriteManager sprites() {
+        return sprites;
+    }
+
     /** The item's icon, or null if it has none. */
     BufferedImage icon(int itemId) {
         try {

@@ -140,6 +140,7 @@ local function land(bolt)
         gielinorRoot(target, does.root)
         API.rooted = true
     else
+        if instanceof(target, "IsoZombie") then GielinorSplats.watch(target) end
         gielinorSpell(bolt.caster, target, GielinorSpells.damage(bolt.caster, does), does.element, does.hit / 24)
     end
 end
@@ -244,6 +245,10 @@ local function picture(self, id, x, y, z, height, way, part)
         isoToScreenY(0, x, y, z) - height * RISE * unit - art[4] * scale, wide * scale, high * scale, 1, 1, 1, 1)
 end
 
+-- What else is drawn over the world, after spells.
+local over = {}
+function API.over(draw) over[#over + 1] = draw end
+
 function Glow:render()
     local now = getTimestampMs()
     for _, mark in ipairs(marks) do patch(self, mark) end
@@ -265,6 +270,7 @@ function Glow:render()
     for _, flash in ipairs(flashes) do
         spot(self, flash.x, flash.y, flash.z + 0.4, 150, flash.colour, 0.7 * math.max(0, flash.ends - now) / FLASH)
     end
+    for _, draw in ipairs(over) do draw(self) end
 end
 
 Events.OnGameStart.Add(function()

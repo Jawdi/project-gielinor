@@ -2,6 +2,7 @@ package gielinor.mod;
 
 import java.lang.reflect.Field;
 import zombie.CombatManager;
+import zombie.Lua.LuaEventManager;
 import zombie.characters.BodyDamage.BodyPartType;
 import zombie.characters.IsoGameCharacter;
 import zombie.characters.IsoPlayer;
@@ -85,17 +86,16 @@ public final class Monster extends IsoAnimal {
                 armour += player.getBodyPartClothingDefense(part.index(), true, false) / 100 / ARMOURED.length;
             }
             if (Rand.Next(0F, 1F) < Math.min(1, armour) * TURNS * (kind.style() == WorldMonsters.Style.MAGIC ? SPELLS : 1)) {
-                player.setHaloNote("0", 90, 140, 255, SHOWN);
+                LuaEventManager.triggerEvent(WorldMonsters.HURT, player, 0.0);
                 return;
             }
         }
         float harm = (float) Math.min(HURTS * Math.pow(kind.hit(), HURTS_LESS), MOST_A_TICK * kind.ticks()) * share;
         player.getBodyDamage().ReduceGeneralHealth(harm);
-        player.setHaloNote(String.valueOf(Math.max(1, Math.round(harm))), 235, 45, 35, SHOWN);
+        LuaEventManager.triggerEvent(WorldMonsters.HURT, player, (double) harm);
     }
 
     private static final BodyPartType[] ARMOURED = {BodyPartType.Torso_Upper, BodyPartType.Torso_Lower, BodyPartType.Head, BodyPartType.UpperLeg_L, BodyPartType.UpperArm_L};
-    private static final float SHOWN = 120;
 
     /** What a blow is multiplied by for how far off what's struck is: the game's own number for a little over arm's length. */
     private static final float ARMS_LENGTH = 2.8F;
@@ -119,7 +119,11 @@ public final class Monster extends IsoAnimal {
         if (kind.boss()) {
             damage = Math.min(damage, OF_A_BOSS / getData().getHealthLoss(1F));
         }
+        float before = getHealth();
         super.hitConsequences(weapon, wielder, ignored, damage, remote);
+        if (getHealth() < before) {
+            LuaEventManager.triggerEvent(WorldMonsters.HURT, this, (double) (before - Math.max(0, getHealth())));
+        }
     }
 
     /** Keeps it where it is for some seconds, while somebody's at it with shears. */

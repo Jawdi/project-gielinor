@@ -421,6 +421,7 @@ public final class Main {
                 swung.put(b.type, b.item);
             }
         }
+        HitSplats.write(icons.sprites(), media);
         var source = new MonsterRig.Source(store);
         SpellArt.write(store, source, itemModels.exporter(), media);
         models.append(Swings.write(itemModels.moves(source), swung, itemModels, media));

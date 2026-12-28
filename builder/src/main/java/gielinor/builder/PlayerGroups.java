@@ -54,6 +54,14 @@ final class PlayerGroups {
         }
     }
 
+    /** The groups only some of the game's other people have, and the player's group each moves like: ties, aprons, skirts and cloaks. */
+    private static final Map<Integer, Integer> PEOPLES = Map.of(72, 8, 130, 2, 156, 6, 159, 31, 160, 6, 181, 9);
+
+    /** The player's group a person's group moves like. */
+    static int ofPerson(int group) {
+        return PEOPLES.getOrDefault(group, group);
+    }
+
     /** The bone a group goes with, {@link #MIDDLE} or {@link #CAPE}, or null for a group no player's model has had. */
     static String place(int group) {
         return PLACES.get(group);

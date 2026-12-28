@@ -411,8 +411,14 @@ public final class Main {
         step("Animals");
         Files.writeString(media.resolve("scripts/gielinor_animals.txt"), animals(npcs, itemModels, scripts, zomboid, media), StandardCharsets.UTF_8);
         step("People");
+        Map<String, ItemDefinition> held = new TreeMap<>();
+        for (Built b : kept) {
+            if (b.role != ItemConverter.Role.WEAR) {
+                held.put(b.type, b.item);
+            }
+        }
         Files.writeString(media.resolve("scripts/gielinor_people.txt"),
-            "module " + MODULE + "\n{\n    imports\n    {\n        Base\n    }\n" + People.write(npcs, itemModels, media) + "}\n", StandardCharsets.UTF_8);
+            "module " + MODULE + "\n{\n    imports\n    {\n        Base\n    }\n" + People.write(npcs, itemModels, held, media) + "}\n", StandardCharsets.UTF_8);
         itemModels.writeGuidTable(media);
 
         StringBuilder script = new StringBuilder("module " + MODULE + "\n{\n    imports\n    {\n        Base\n    }\n");

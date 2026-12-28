@@ -1,13 +1,10 @@
--- New characters are Gielinor folk, and start with a few tools and some food
+-- New characters are Gielinor folk, and start with a tinderbox and some food
 -- from Gielinor. Items come from the locally built content pack; any it
 -- doesn't have are skipped.
 
 require "Gielinor_Body"
 
 local kit = {
-    "Gielinor.BronzeAxe",
-    "Gielinor.BronzePickaxe",
-    "Gielinor.BronzeSword",
     "Gielinor.Tinderbox",
     "Gielinor.Lobster",
     "Gielinor.JugOfWine",

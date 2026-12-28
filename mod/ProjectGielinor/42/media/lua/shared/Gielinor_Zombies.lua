@@ -141,6 +141,14 @@ local function makePerson(zombie, look)
     local visual = zombie:getHumanVisual()
     GielinorBody.clearBody(visual)
     visual:addBodyVisualFromItemType(look.piece)
+    -- What they hold is the real thing, the worse for wear.
+    if look.hand and not zombie:getPrimaryHandItem() then
+        local item = instanceItem(look.hand)
+        if item then
+            item:setCondition(math.max(1, math.floor(item:getConditionMax() * ZombRandFloat(0.1, 0.5))), false)
+            zombie:setPrimaryHandItem(item)
+        end
+    end
     zombie:resetModelNextFrame()
 end
 
@@ -186,6 +194,11 @@ local function onZombieDead(zombie)
             if getScriptManager():FindItem(drop.item) then
                 for _ = 1, GielinorMonsters.amount(drop.count) do zombie:getInventory():AddItem(drop.item) end
             end
+        end
+        local held = zombie:getPrimaryHandItem()
+        if held then
+            zombie:setPrimaryHandItem(nil)
+            zombie:getInventory():AddItem(held)
         end
     end
     local items = zombie:getInventory():getItems()

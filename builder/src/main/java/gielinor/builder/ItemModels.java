@@ -236,35 +236,35 @@ final class ItemModels {
         return bareSkin.keySet();
     }
 
-    /** The vertex groups of a player's hands. */
-    private static final int RIGHT_HAND = 27, LEFT_HAND = 28;
+    /** The vertex group of a player's right hand. */
+    private static final int RIGHT_HAND = 27;
 
     /**
      * Writes one of the game's people, whole, as a body piece: the npc's own models on Zomboid's skeleton, as a player's
-     * are, for the mod to give a zombie in place of a body. What they carry is in groups no player has, and goes with the
-     * hand on its side. Returns false if there's nothing to show.
+     * are, for the mod to give a zombie in place of a body, and what they carry in their hands (see {@link Carried}).
+     * Returns false if there's nothing to show.
      */
     boolean exportPerson(String name, int[] models, short[] recolorFind, short[] recolorReplace, Path media) throws IOException {
         Mesh mesh = merged(models, null, recolorFind, recolorReplace);
         if (mesh.faces.isEmpty()) {
             return false;
         }
-        Map<Integer, double[]> carried = new HashMap<>();
-        for (int i = 0; i < mesh.vertices.size(); i++) {
-            if (PlayerGroups.place(mesh.groups.get(i)) == null) {
-                double[] sum = carried.computeIfAbsent(mesh.groups.get(i), k -> new double[1]);
-                sum[0] += mesh.vertices.get(i)[0];
-            }
-        }
-        boolean leftIsPositive = skeleton.bind("Bip01_L_Hand")[0] > 0;
-        for (int i = 0; i < mesh.vertices.size(); i++) {
-            double[] sum = carried.get(mesh.groups.get(i));
-            if (sum != null) {
-                mesh.groups.set(i, sum[0] > 0 == leftIsPositive ? LEFT_HAND : RIGHT_HAND);
-            }
-        }
         fit.bodyType(-1);
-        Fitted person = fitted(mesh, playerCrown(0));
+        double crown = playerCrown(0);
+        List<double[]> stood = fit.stood(mesh, crown);
+        List<Carried> carried = Carried.by(mesh, stood);
+        for (Carried held : carried) {
+            for (int v : held.vertices) {
+                mesh.groups.set(v, RIGHT_HAND);
+            }
+        }
+        for (int i = 0; i < mesh.vertices.size(); i++) {
+            mesh.groups.set(i, PlayerGroups.ofPerson(mesh.groups.get(i)));
+        }
+        Fitted person = fitted(mesh, crown);
+        for (Carried held : carried) {
+            held.hold(fit, person.mesh, stood, person.bounds);
+        }
         Palette palette = new Palette();
         person.mesh.colours.forEach(palette::add);
         person.mesh.bothSides = person.mesh.faces.size();

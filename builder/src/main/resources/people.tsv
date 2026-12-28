@@ -1,96 +1,281 @@
 key	npc	name
 piles_13	13	Piles
 rug_merchant_17	17	Rug Merchant
-rug_merchant_20	20	Rug Merchant
+rug_merchant_18	18	Rug Merchant
+rug_merchant_19	19	Rug Merchant
 rug_merchant_22	22	Rug Merchant
+ignatius_vulcan_118	118	Ignatius Vulcan
 ghoul_289	289	Ghoul
 gunthor_the_brave_299	299	Gunthor the brave
 jailer_300	300	Jailer
 black_heather_301	301	Black Heather
 donny_the_lad_302	302	Donny the lad
 speedy_keith_303	303	Speedy Keith
+salarin_the_twisted_304	304	Salarin the twisted
+lumbridge_guide_306	306	Lumbridge Guide
+emblem_trader_308	308	Emblem Trader
 ayesha_310	310	Ayesha
 ironman_tutor_311	311	Ironman tutor
+leagues_tutor_315	315	Leagues Tutor
 tramp_381	381	Tramp
 tramp_382	382	Tramp
+tramp_383	383	Tramp
 vannaka_403	403	Vannaka
-entomologist_491	491	Entomologist
+olivia_500	500	Olivia
 sarah_501	501	Sarah
 vanessa_502	502	Vanessa
 richard_503	503	Richard
+alice_504	504	Alice
 dark_wizard_510	510	Dark wizard
+invrigar_the_necromancer_511	511	Invrigar the Necromancer
+dark_wizard_512	512	Dark wizard
+mugger_513	513	Mugger
+black_knight_516	516	Black Knight
 black_knight_517	517	Black Knight
 highwayman_518	518	Highwayman
+highwayman_519	519	Highwayman
 chaos_druid_520	520	Chaos druid
 pirate_521	521	Pirate
+pirate_522	522	Pirate
+pirate_523	523	Pirate
+thug_525	525	Thug
 rogue_526	526	Rogue
-monk_of_zamorak_527	527	Monk of Zamorak
+monk_of_zamorak_528	528	Monk of Zamorak
+monk_of_zamorak_529	529	Monk of Zamorak
+tribesman_530	530	Tribesman
+dark_warrior_531	531	Dark warrior
+chaos_druid_warrior_532	532	Chaos druid warrior
+pirate_pete_601	601	Pirate Pete
+pirate_pete_602	602	Pirate Pete
+captain_braindeath_603	603	Captain Braindeath
+davey_605	605	Davey
+brewer_627	627	Brewer
+brewer_628	628	Brewer
+brewer_629	629	Brewer
+brewer_630	630	Brewer
+brewer_631	631	Brewer
+brewer_632	632	Brewer
+brewer_633	633	Brewer
+brewer_634	634	Brewer
+rasolo_679	679	Rasolo
 malak_686	686	Malak
 bartender_687	687	Bartender
 bandit_690	690	Bandit
 bandit_695	695	Bandit
 fred_the_farmer_732	732	Fred the Farmer
+cowardly_bandit_739	739	Cowardly Bandit
+queen_sigrid_765	765	Queen Sigrid
+banker_766	766	Banker
+arnor_767	767	Arnor
+haming_768	768	Haming
+moldof_769	769	Moldof
+helga_770	770	Helga
+matilda_771	771	Matilda
+ashild_772	772	Ashild
+skraeling_773	773	Skraeling
+skraeling_774	774	Skraeling
+fishmonger_775	775	Fishmonger
+greengrocer_776	776	Greengrocer
+scarab_mage_794	794	Scarab Mage
+olaf_the_bard_802	802	Olaf the Bard
+longhall_bouncer_813	813	Longhall Bouncer
+guildmaster_814	814	Guildmaster
 duke_horacio_815	815	Duke Horacio
 klarense_819	819	Klarense
 oracle_821	821	Oracle
+oziach_822	822	Oziach
+melzar_the_mad_823	823	Melzar the Mad
 larry_827	827	Larry
+larry_828	828	Larry
+larry_829	829	Larry
+zavistic_rarve_881	881	Zavistic Rarve
+irwin_feaselbaum_888	888	Irwin Feaselbaum
 donie_921	921	Donie
 father_urhney_923	923	Father Urhney
 ulizius_947	947	Ulizius
+weird_old_man_954	954	Weird Old Man
+gamer_1011	1011	Gamer
+barman_1013	1013	Barman
+gamer_1014	1014	Gamer
+gamer_1015	1015	Gamer
+gamer_1016	1016	Gamer
+gamer_1017	1017	Gamer
+gamer_1018	1018	Gamer
+gamer_1019	1019	Gamer
+necromancer_1025	1025	Necromancer
+bandit_1026	1026	Bandit
 guard_bandit_1027	1027	Guard Bandit
+barbarian_guard_1028	1028	Barbarian guard
+sleepwalker_1029	1029	Sleepwalker
 cavey_davey_1052	1052	Cavey Davey
 runa_1078	1078	Runa
+halla_1079	1079	Halla
+finn_1080	1080	Finn
+osvald_1081	1081	Osvald
+runolf_1082	1082	Runolf
+tjorvi_1083	1083	Tjorvi
+ingrid_1084	1084	Ingrid
+thora_1085	1085	Thora
+signy_1086	1086	Signy
+hild_1087	1087	Hild
+armod_1088	1088	Armod
+beigarth_1089	1089	Beigarth
+reinn_1090	1090	Reinn
+guard_1099	1099	Guard
+guard_1100	1100	Guard
+da_vinci_1103	1103	Da Vinci
+hops_1107	1107	Hops
+hops_1108	1108	Hops
+julie_1109	1109	Julie
+guard_1111	1111	Guard
+guard_1112	1112	Guard
+guard_1113	1113	Guard
+man_1118	1118	Man
+woman_1119	1119	Woman
 dominic_onion_1120	1120	Dominic Onion
+woman_1130	1130	Woman
+woman_1131	1131	Woman
+priest_1137	1137	Priest
+woman_1139	1139	Woman
+woman_1140	1140	Woman
+woman_1141	1141	Woman
+woman_1142	1142	Woman
 jerico_1145	1145	Jerico
+chemist_1146	1146	Chemist
 guard_1147	1147	Guard
+nurse_sarah_1152	1152	Nurse Sarah
 archer_1157	1157	Archer
 warrior_1158	1158	Warrior
 monk_1159	1159	Monk
 wizard_1160	1160	Wizard
+cave_monk_1164	1164	Cave monk
 monk_of_entrana_1165	1165	Monk of Entrana
 monk_of_entrana_1166	1166	Monk of Entrana
 monk_of_entrana_1167	1167	Monk of Entrana
 monk_of_entrana_1168	1168	Monk of Entrana
 monk_of_entrana_1169	1169	Monk of Entrana
 monk_of_entrana_1170	1170	Monk of Entrana
+claus_the_chef_1199	1199	Claus the Chef
+henryeta_carnillean_1202	1202	Henryeta Carnillean
+hazeel_cultist_1207	1207	Hazeel Cultist
+khazard_guard_1208	1208	Khazard Guard
+head_guard_1209	1209	Head Guard
+khazard_guard_1210	1210	Khazard Guard
+khazard_guard_1211	1211	Khazard Guard
+khazard_barman_1214	1214	Khazard Barman
+kelvin_1215	1215	Kelvin
+slave_1217	1217	Slave
+hengrad_1218	1218	Hengrad
+spectator_1223	1223	Spectator
 fortunato_1260	1260	Fortunato
+afflicted_1287	1287	Afflicted
+afflicted_1289	1289	Afflicted
+afflicted_1293	1293	Afflicted
+afflicted_1294	1294	Afflicted
+afflicted_1297	1297	Afflicted
+afflicted_1298	1298	Afflicted
 hairdresser_1305	1305	Hairdresser
 makeover_mage_1307	1307	Makeover Mage
+bartender_1310	1310	Bartender
+bartender_1311	1311	Bartender
 bartender_1312	1312	Bartender
 bartender_1313	1313	Bartender
+bartender_1314	1314	Bartender
 emily_1315	1315	Emily
 kaylee_1316	1316	Kaylee
+tina_1317	1317	Tina
 bartender_1318	1318	Bartender
 bartender_1319	1319	Bartender
+bartender_1320	1320	Bartender
+tarquin_1323	1323	Tarquin
 sigurd_1324	1324	Sigurd
+hari_1325	1325	Hari
 barfy_bill_1326	1326	Barfy Bill
+tyras_guard_1327	1327	Tyras guard
 jack_seagull_1335	1335	Jack Seagull
 longbow_ben_1336	1336	Longbow Ben
+matthias_1340	1340	Matthias
 artimeus_1350	1350	Artimeus
 seth_groats_1351	1351	Seth Groats
 tassie_slipcast_1352	1352	Tassie Slipcast
 phantuwti_fanstuwi_farsight_1357	1357	Phantuwti Fanstuwi Farsight
+tindel_marchant_1358	1358	Tindel Marchant
 jimmy_the_chisel_1361	1361	Jimmy the Chisel
+guard_1371	1371	Guard
+guard_1372	1372	Guard
+hamal_the_chieftain_1373	1373	Hamal the Chieftain
+ragnar_1374	1374	Ragnar
+svidi_1375	1375	Svidi
+jokul_1376	1376	Jokul
+camp_dweller_1379	1379	Camp dweller
+camp_dweller_1380	1380	Camp dweller
+camp_dweller_1381	1381	Camp dweller
+camp_dweller_1382	1382	Camp dweller
+camp_dweller_1383	1383	Camp dweller
 bernald_1389	1389	Bernald
+queen_ellamaria_1390	1390	Queen Ellamaria
 brother_althric_1397	1397	Brother Althric
+foreman_1429	1429	Foreman
+shipyard_worker_1430	1430	Shipyard worker
 pirate_1447	1447	Pirate
 thief_1448	1448	Thief
+mugger_1461	1461	Mugger
+eudav_1477	1477	Eudav
+oronwen_1478	1478	Oronwen
+banker_1479	1479	Banker
+banker_1480	1480	Banker
+dalldav_1481	1481	Dalldav
+gethin_1482	1482	Gethin
 charlie_1495	1495	Charlie
 aleck_1501	1501	Aleck
 leon_1502	1502	Leon
+hunting_expert_1503	1503	Hunting expert
 hunting_expert_1504	1504	Hunting expert
 black_knight_1545	1545	Black knight
+guard_1546	1546	Guard
+guard_1547	1547	Guard
+guard_1548	1548	Guard
+guard_1549	1549	Guard
+guard_1550	1550	Guard
+guard_1552	1552	Guard
+fire_wizard_1556	1556	Fire wizard
+water_wizard_1557	1557	Water wizard
+earth_wizard_1558	1558	Earth wizard
+air_wizard_1559	1559	Air wizard
+hiylik_myna_1579	1579	Hiylik Myna
 gundai_1600	1600	Gundai
 lundail_1601	1601	Lundail
+chamber_guardian_1602	1602	Chamber guardian
+kolodion_1603	1603	Kolodion
 battle_mage_1610	1610	Battle mage
 battle_mage_1611	1611	Battle mage
+banker_1613	1613	Banker
+phials_1614	1614	Phials
+banknote_exchange_merchant_1615	1615	Banknote Exchange Merchant
+banker_1618	1618	Banker
+banker_1633	1633	Banker
+banker_1634	1634	Banker
+commander_connad_1656	1656	Commander Connad
+captain_cain_1657	1657	Captain Cain
+private_pendron_1659	1659	Private Pendron
+private_pierreb_1660	1660	Private Pierreb
+private_paldon_1661	1661	Private Paldon
 strange_old_man_1671	1671	Strange Old Man
 squire_1770	1770	Squire
+tarik_1781	1781	Tarik
+malignius_mortifer_1783	1783	Malignius Mortifer
 white_knight_1798	1798	White Knight
 white_knight_1799	1799	White Knight
+white_knight_1800	1800	White Knight
+sorceress_1807	1807	Sorceress
+san_fan_1814	1814	San Fan
+fancy_dan_1815	1815	Fancy Dan
+honest_jimmy_1816	1816	Honest Jimmy
+white_knight_1829	1829	White Knight
 fridleif_shieldson_1880	1880	Fridleif Shieldson
 thakkrad_sigmundson_1881	1881	Thakkrad Sigmundson
 maria_gunnars_1882	1882	Maria Gunnars
+maria_gunnars_1883	1883	Maria Gunnars
 jofridr_mordstatter_1884	1884	Jofridr Mordstatter
 morten_holdstrom_1885	1885	Morten Holdstrom
 gunnar_holdstrom_1886	1886	Gunnar Holdstrom
@@ -98,23 +283,65 @@ anne_isaakson_1887	1887	Anne Isaakson
 lisse_isaakson_1888	1888	Lisse Isaakson
 honour_guard_1889	1889	Honour guard
 honour_guard_1890	1890	Honour guard
+honour_guard_1891	1891	Honour guard
+honour_guard_1892	1892	Honour guard
 kjedelig_uppsen_1893	1893	Kjedelig Uppsen
 trogen_konungarde_1894	1894	Trogen Konungarde
 slug_hemligssen_1895	1895	Slug Hemligssen
 candle_seller_1896	1896	Candle seller
+king_gjuki_sorvott_iv_1897	1897	King Gjuki Sorvott IV
+thorkel_silkbeard_1899	1899	Thorkel Silkbeard
+mord_gunnars_1900	1900	Mord Gunnars
+art_critic_jacques_1901	1901	Art Critic Jacques
+historian_minas_1902	1902	Historian Minas
 information_clerk_1909	1909	Information clerk
 museum_guard_1910	1910	Museum guard
+museum_guard_1911	1911	Museum guard
 museum_guard_1912	1912	Museum guard
+dig_site_workman_1933	1933	Dig Site workman
+ed_wood_1939	1939	Ed Wood
+mord_gunnars_1940	1940	Mord Gunnars
+hring_hring_1941	1941	Hring Hring
+flosi_dalksson_1942	1942	Flosi Dalksson
+raum_urda_stein_1943	1943	Raum Urda-Stein
+skuli_myrka_1944	1944	Skuli Myrka
+keepa_kettilon_1945	1945	Keepa Kettilon
+guard_1947	1947	Guard
+guard_1948	1948	Guard
+guard_1949	1949	Guard
+guard_1950	1950	Guard
+freygerd_1951	1951	Freygerd
+lensa_1952	1952	Lensa
+vanligga_gastfrihet_1990	1990	Vanligga Gastfrihet
+sassilik_1991	1991	Sassilik
+miner_1992	1992	Miner
+miner_1993	1993	Miner
+eric_1997	1997	Eric
+gruva_patrull_1998	1998	Gruva Patrull
 priestess_zul_gwenwynig_2033	2033	Priestess Zul-Gwenwynig
 zul_aniel_2039	2039	Zul-Aniel
 zul_areth_2040	2040	Zul-Areth
+broken_handz_2041	2041	Broken Handz
+fritz_the_glassblower_2053	2053	Fritz the Glassblower
+dark_wizard_2056	2056	Dark wizard
+dark_wizard_2057	2057	Dark wizard
+dark_wizard_2058	2058	Dark wizard
+dark_wizard_2059	2059	Dark wizard
+wise_old_man_2108	2108	Wise Old Man
 bank_guard_2123	2123	Bank guard
 tiles_2133	2133	Tiles
+aisles_2134	2134	Aisles
+lorelai_2135	2135	Lorelai
 grand_exchange_clerk_2148	2148	Grand Exchange Clerk
 grand_exchange_clerk_2149	2149	Grand Exchange Clerk
+grand_exchange_clerk_2150	2150	Grand Exchange Clerk
+grand_exchange_clerk_2151	2151	Grand Exchange Clerk
+brugsen_bursen_2152	2152	Brugsen Bursen
+gunnjorn_2153	2153	Gunnjorn
 knight_of_saradomin_2213	2213	Knight of Saradomin
 knight_of_saradomin_2214	2214	Knight of Saradomin
 saniboch_2345	2345	Saniboch
+customer_2373	2373	Customer
 ajjat_2460	2460	Ajjat
 kamfreena_2461	2461	Kamfreena
 shanomi_2462	2462	Shanomi
@@ -129,10 +356,9 @@ h_a_m_guard_2538	2538	H.A.M. Guard
 h_a_m_deacon_2539	2539	H.A.M. Deacon
 h_a_m_member_2540	2540	H.A.M. Member
 h_a_m_member_2541	2541	H.A.M. Member
-h_a_m_member_2542	2542	H.A.M. Member
 abbot_langley_2577	2577	Abbot Langley
+brother_jered_2578	2578	Brother Jered
 monk_2579	2579	Monk
-mage_of_zamorak_2581	2581	Mage of Zamorak
 mage_of_zamorak_2582	2582	Mage of Zamorak
 boris_2613	2613	Boris
 imre_2614	2614	Imre
@@ -144,26 +370,39 @@ lev_2619	2619	Lev
 georgy_2620	2620	Georgy
 svetlana_2621	2621	Svetlana
 irina_2622	2622	Irina
+alexis_2623	2623	Alexis
 milla_2624	2624	Milla
+galina_2625	2625	Galina
 sofiya_2626	2626	Sofiya
+ksenia_2627	2627	Ksenia
 yadviga_2628	2628	Yadviga
 nikita_2629	2629	Nikita
 vera_2630	2630	Vera
 zoja_2631	2631	Zoja
+liliya_2632	2632	Liliya
 banker_2633	2633	Banker
 head_chef_2658	2658	Head chef
 elstan_2663	2663	Elstan
 dantaera_2664	2664	Dantaera
 kragen_2665	2665	Kragen
 lyra_2666	2666	Lyra
+francis_2667	2667	Francis
+garth_2669	2669	Garth
 ellena_2670	2670	Ellena
+selena_2671	2671	Selena
 vasquen_2672	2672	Vasquen
+rhonen_2673	2673	Rhonen
+dreven_2674	2674	Dreven
 taria_2675	2675	Taria
+rhazien_2676	2676	Rhazien
+torrell_2677	2677	Torrell
 alain_2678	2678	Alain
 heskel_2679	2679	Heskel
 treznor_2680	2680	Treznor
 fayeth_2681	2681	Fayeth
 gileth_2683	2683	Gileth
+imiago_2688	2688	Imiago
+liliwen_2689	2689	Liliwen
 father_aereck_2812	2812	Father Aereck
 shop_keeper_2813	2813	Shop keeper
 shop_assistant_2814	2814	Shop assistant
@@ -171,7 +410,17 @@ shop_keeper_2815	2815	Shop keeper
 shop_assistant_2816	2816	Shop assistant
 shop_keeper_2817	2817	Shop keeper
 shop_assistant_2818	2818	Shop assistant
+shop_keeper_2819	2819	Shop keeper
+shop_assistant_2820	2820	Shop assistant
+shop_keeper_2821	2821	Shop keeper
+shop_assistant_2822	2822	Shop assistant
+shop_keeper_2823	2823	Shop keeper
+shop_assistant_2824	2824	Shop assistant
+shop_keeper_2825	2825	Shop keeper
+shop_assistant_2826	2826	Shop assistant
 otherworldly_being_2843	2843	Otherworldly being
+shadow_warrior_2853	2853	Shadow warrior
+valaine_2870	2870	Valaine
 scavvo_2871	2871	Scavvo
 peksa_2872	2872	Peksa
 silk_trader_2873	2873	Silk trader
@@ -186,19 +435,43 @@ horvik_2882	2882	Horvik
 lowe_2883	2883	Lowe
 shop_keeper_2884	2884	Shop keeper
 shop_assistant_2885	2885	Shop assistant
+asyff_2887	2887	Asyff
+shop_keeper_2888	2888	Shop keeper
 grum_2889	2889	Grum
 wydin_2890	2890	Wydin
 gerrant_2891	2891	Gerrant
+brian_2892	2892	Brian
+jiminua_2893	2893	Jiminua
+shop_keeper_2894	2894	Shop keeper
+cook_2895	2895	Cook
+cook_2896	2896	Cook
 banker_2897	2897	Banker
 banker_2898	2898	Banker
 master_fisher_2913	2913	Master fisher
 otto_godblessed_2914	2914	Otto Godblessed
 confused_barbarian_2920	2920	Confused barbarian
 lost_barbarian_2921	2921	Lost barbarian
+velorina_2985	2985	Velorina
+necrovarus_2986	2986	Necrovarus
+ghost_disciple_2988	2988	Ghost disciple
+robin_2995	2995	Robin
 old_crone_2996	2996	Old crone
+old_man_2997	2997	Old man
+ghost_villager_2998	2998	Ghost villager
+tortured_soul_2999	2999	Tortured soul
+ghost_shopkeeper_3000	3000	Ghost shopkeeper
+ghost_innkeeper_3001	3001	Ghost innkeeper
+ghost_banker_3003	3003	Ghost banker
+ghost_sailor_3004	3004	Ghost sailor
+ghost_captain_3005	3005	Ghost captain
+ghost_captain_3006	3006	Ghost captain
 ghost_guard_3007	3007	Ghost guard
 guard_3010	3010	Guard
 guard_3011	3011	Guard
+trainee_guard_3012	3012	Trainee Guard
+captain_3013	3013	Captain
+man_3014	3014	Man
+woman_3015	3015	Woman
 barbarian_3055	3055	Barbarian
 barbarian_3056	3056	Barbarian
 barbarian_3057	3057	Barbarian
@@ -207,6 +480,7 @@ barbarian_3059	3059	Barbarian
 barbarian_3060	3060	Barbarian
 barbarian_3061	3061	Barbarian
 barbarian_3062	3062	Barbarian
+hunding_3063	3063	Hunding
 barbarian_3064	3064	Barbarian
 barbarian_3065	3065	Barbarian
 barbarian_3066	3066	Barbarian
@@ -216,25 +490,37 @@ barbarian_3069	3069	Barbarian
 barbarian_3070	3070	Barbarian
 barbarian_3071	3071	Barbarian
 barbarian_3072	3072	Barbarian
+banker_3089	3089	Banker
+banker_3090	3090	Banker
+banker_3091	3091	Banker
+banker_3093	3093	Banker
+banker_3094	3094	Banker
+chief_servant_3095	3095	Chief servant
+taxidermist_3096	3096	Taxidermist
+estate_agent_3097	3097	Estate agent
 sawmill_operator_3101	3101	Sawmill operator
+garden_supplier_3102	3102	Garden supplier
 hans_3105	3105	Hans
 man_3106	3106	Man
+man_3107	3107	Man
+man_3108	3108	Man
 man_3109	3109	Man
+man_3110	3110	Man
+woman_3111	3111	Woman
+woman_3112	3112	Woman
 woman_3113	3113	Woman
+farmer_3114	3114	Farmer
 feral_vampyre_3137	3137	Feral Vampyre
 brian_o_richard_3189	3189	Brian O'Richard
 martin_thwait_3193	3193	Martin Thwait
 emerald_benedict_3194	3194	Emerald Benedict
 candle_maker_3199	3199	Candle maker
 arhein_3200	3200	Arhein
-gem_merchant_3207	3207	Gem merchant
-baker_3208	3208	Baker
-spice_seller_3209	3209	Spice seller
-fur_trader_3210	3210	Fur trader
-silk_merchant_3211	3211	Silk merchant
+irksol_3203	3203	Irksol
 hickton_3212	3212	Hickton
 harry_3213	3213	Harry
 cassie_3214	3214	Cassie
+frincos_3215	3215	Frincos
 melee_combat_tutor_3216	3216	Melee combat tutor
 ranged_combat_tutor_3217	3217	Ranged combat tutor
 magic_combat_tutor_3218	3218	Magic combat tutor
@@ -247,25 +533,71 @@ master_smithing_tutor_3225	3225	Master smithing tutor
 woodsman_tutor_3226	3226	Woodsman tutor
 banker_tutor_3227	3227	Banker tutor
 ellis_3231	3231	Ellis
+wizard_jalarast_3232	3232	Wizard Jalarast
 feral_vampyre_3237	3237	Feral Vampyre
+metarialus_3242	3242	Metarialus
+farmer_3243	3243	Farmer
 farmer_3244	3244	Farmer
+farmer_3245	3245	Farmer
+wizard_frumscone_3246	3246	Wizard Frumscone
+wizard_akutha_3247	3247	Wizard Akutha
+wizard_sinina_3249	3249	Wizard Sinina
+farmer_3250	3250	Farmer
+farmer_3251	3251	Farmer
+thief_3252	3252	Thief
 thief_3253	3253	Thief
+guard_3254	3254	Guard
+tramp_3255	3255	Tramp
+wizard_3257	3257	Wizard
+druid_3258	3258	Druid
+warrior_3260	3260	Warrior
+man_3261	3261	Man
+barbarian_3262	3262	Barbarian
+drunken_man_3263	3263	Drunken man
 man_3264	3264	Man
+man_3265	3265	Man
+norman_3266	3266	Norman
 cecilia_3267	3267	Cecilia
 guard_3269	3269	Guard
 guard_3270	3270	Guard
 guard_3271	3271	Guard
 guard_3272	3272	Guard
+guard_3273	3273	Guard
+guard_3274	3274	Guard
 gardener_3275	3275	Gardener
 gardener_3276	3276	Gardener
+apprentice_workman_3277	3277	Apprentice workman
+workman_3278	3278	Workman
+cuffs_3279	3279	Cuffs
+narf_3280	3280	Narf
 rusty_3281	3281	Rusty
+jeff_3282	3282	Jeff
 guard_3283	3283	Guard
+hengel_3284	3284	Hengel
+anja_3285	3285	Anja
+al_kharid_warrior_3292	3292	Al Kharid warrior
+paladin_3293	3293	Paladin
+paladin_3294	3294	Paladin
+hero_3295	3295	Hero
+knight_of_ardougne_3297	3297	Knight of Ardougne
+man_3298	3298	Man
+woman_3299	3299	Woman
+archer_3301	3301	Archer
+zoo_keeper_3302	3302	Zoo keeper
+master_chef_3305	3305	Master Chef
+combat_instructor_3307	3307	Combat Instructor
 gielinor_guide_3308	3308	Gielinor Guide
 magic_instructor_3309	3309	Magic Instructor
+account_guide_3310	3310	Account Guide
+mining_instructor_3311	3311	Mining Instructor
+quest_guide_3312	3312	Quest Guide
+banker_3318	3318	Banker
+brother_brace_3319	3319	Brother Brace
 mubariz_3331	3331	Mubariz
 fadli_3340	3340	Fadli
 a_abla_3341	3341	A'abla
 sabreen_3342	3342	Sabreen
+surgeon_general_tafani_3343	3343	Surgeon General Tafani
 jaraah_3344	3344	Jaraah
 zahwa_3345	3345	Zahwa
 ima_3346	3346	Ima
@@ -277,40 +609,198 @@ jeed_3351	3351	Jeed
 hamid_3352	3352	Hamid
 iorwerth_archer_3428	3428	Iorwerth Archer
 iorwerth_warrior_3429	3429	Iorwerth Warrior
+tyras_guard_3433	3433	Tyras guard
+tyras_guard_3434	3434	Tyras guard
+tyras_guard_3436	3436	Tyras guard
+general_hining_3437	3437	General Hining
+quartermaster_3438	3438	Quartermaster
+guardian_of_armadyl_3445	3445	Guardian of Armadyl
+guardian_of_armadyl_3446	3446	Guardian of Armadyl
+winelda_3447	3447	Winelda
+ruantun_3461	3461	Ruantun
+fallen_man_3465	3465	Fallen Man
+jorral_3490	3490	Jorral
+dron_3495	3495	Dron
+blanin_3496	3496	Blanin
+civilian_3505	3505	Civilian
+civilian_3506	3506	Civilian
+civilian_3507	3507	Civilian
 renegade_knight_3517	3517	Renegade Knight
+sir_bedivere_3522	3522	Sir Bedivere
+sir_pelleas_3524	3524	Sir Pelleas
+sir_mordred_3527	3527	Sir Mordred
 the_lady_of_the_lake_3530	3530	The Lady of the Lake
+market_seller_3537	3537	Market seller
+veronica_3561	3561	Veronica
+professor_oddenstein_3562	3562	Professor Oddenstein
+pentyn_3568	3568	Pentyn
+aristarchus_3569	3569	Aristarchus
+black_eye_3596	3596	'Black-eye'
+no_fingers_3597	3597	'No fingers'
+gummy_3598	3598	'Gummy'
+the_guns_3599	3599	'The Guns'
+brother_kojo_3606	3606	Brother Kojo
+zealot_3611	3611	Zealot
+digsite_workman_3628	3628	Digsite workman
+doug_deeping_3629	3629	Doug Deeping
+digsite_workman_3630	3630	Digsite workman
+digsite_workman_3631	3631	Digsite workman
+student_3632	3632	Student
+student_3633	3633	Student
+student_3634	3634	Student
 examiner_3635	3635	Examiner
+examiner_3636	3636	Examiner
 examiner_3637	3637	Examiner
 researcher_3638	3638	Researcher
+panning_guide_3640	3640	Panning guide
+nick_3641	3641	Nick
+nisha_3642	3642	Nisha
 redbeard_frank_3643	3643	Redbeard Frank
 luthas_3647	3647	Luthas
 man_3652	3652	Man
+lumberjack_leif_3653	3653	Lumberjack Leif
+miner_magnus_3654	3654	Miner Magnus
+carpenter_kjallak_3658	3658	Carpenter Kjallak
+prince_brand_3666	3666	Prince Brand
+princess_astrid_3667	3667	Princess Astrid
+guard_3669	3669	Guard
+derrik_3671	3671	Derrik
+farmer_3672	3672	Farmer
+flower_girl_3673	3673	Flower Girl
+ragnar_3674	3674	Ragnar
+einar_3675	3675	Einar
+alrik_3676	3676	Alrik
+thorhild_3677	3677	Thorhild
+halla_3678	3678	Halla
+sailor_3680	3680	Sailor
+rannveig_3681	3681	Rannveig
+thora_3682	3682	Thora
+valgerd_3683	3683	Valgerd
+skraeling_3684	3684	Skraeling
+broddi_3685	3685	Broddi
+skraeling_3686	3686	Skraeling
+ragnvald_3687	3687	Ragnvald
+fishmonger_3688	3688	Fishmonger
+greengrocer_3689	3689	Greengrocer
+aeonisig_raispher_3774	3774	Aeonisig Raispher
+trader_sven_3779	3779	Trader Sven
 oneiromancer_3835	3835	Oneiromancer
 lokar_searunner_3855	3855	Lokar Searunner
+beefy_burns_3858	3858	'Beefy' Burns
+eagle_eye_shultz_3859	3859	'Eagle-eye' Shultz
+first_mate_davey_boy_3860	3860	First mate 'Davey-boy'
+picarron_pete_3862	3862	'Picarron' Pete
+jake_3863	3863	Jake
+bedread_the_bold_3864	3864	Bedread the bold
+wilson_3865	3865	Wilson
+tommy_2_times_3866	3866	Tommy 2-times
+murky_pat_3867	3867	Murky Pat
+jack_sails_3868	3868	Jack Sails
+palmer_3869	3869	Palmer
+betty_b_boppin_3870	3870	'Betty' B.Boppin
+beedy_eye_jones_3871	3871	'Beedy-eye' Jones
+jenny_blade_3872	3872	Jenny Blade
+lecherous_lee_3873	3873	'Lecherous' Lee
+sticky_sanders_3874	3874	'Sticky' Sanders
+jex_3875	3875	Jex
 banker_3888	3888	Banker
 sigmund_the_merchant_3894	3894	Sigmund The Merchant
+peer_the_seer_3895	3895	Peer the Seer
+thorvald_the_warrior_3896	3896	Thorvald the Warrior
+bjorn_3916	3916	Bjorn
+eldgrim_3917	3917	Eldgrim
+manni_the_reveller_3920	3920	Manni the Reveller
 council_workman_3921	3921	Council workman
 sigli_the_huntsman_3924	3924	Sigli the Huntsman
+swensen_the_navigator_3925	3925	Swensen the Navigator
+guard_3928	3928	Guard
+guard_3929	3929	Guard
+town_guard_3930	3930	Town Guard
+town_guard_3931	3931	Town Guard
+thora_the_barkeep_3932	3932	Thora the Barkeep
+yrsa_3933	3933	Yrsa
+fisherman_3934	3934	Fisherman
+skulgrimen_3935	3935	Skulgrimen
+sailor_3936	3936	Sailor
+agnar_3937	3937	Agnar
+freidir_3938	3938	Freidir
+borrokar_3939	3939	Borrokar
+lanzig_3940	3940	Lanzig
+pontak_3941	3941	Pontak
+freygerd_3942	3942	Freygerd
+lensa_3943	3943	Lensa
+jennella_3944	3944	Jennella
+sassilik_3945	3945	Sassilik
+inga_3946	3946	Inga
+fish_monger_3947	3947	Fish monger
+fur_trader_3948	3948	Fur trader
+market_guard_3949	3949	Market Guard
+warrior_3950	3950	Warrior
 legends_guard_3951	3951	Legends' Guard
 legends_guard_3952	3952	Legends' Guard
+jungle_forester_3954	3954	Jungle forester
+jungle_forester_3955	3955	Jungle forester
+ungadulu_3957	3957	Ungadulu
+fionella_3960	3960	Fionella
+siegfried_erkle_3961	3961	Siegfried Erkle
 doctor_orbon_3984	3984	Doctor Orbon
+farmer_brumty_3985	3985	Farmer Brumty
 nora_t_hagg_3995	3995	Nora T. Hagg
+bill_teach_4011	4011	Bill Teach
+bill_teach_4015	4015	Bill Teach
+bill_teach_4016	4016	Bill Teach
+charley_4017	4017	Charley
+smith_4018	4018	Smith
+mama_4020	4020	Mama
+mike_4022	4022	Mike
+pirate_4023	4023	Pirate
+pirate_4024	4024	Pirate
+pirate_4025	4025	Pirate
+pirate_4026	4026	Pirate
+pirate_4027	4027	Pirate
+pirate_4028	4028	Pirate
+pirate_4029	4029	Pirate
+pirate_4030	4030	Pirate
+pirate_4031	4031	Pirate
+pirate_4032	4032	Pirate
+pirate_4033	4033	Pirate
+pirate_4034	4034	Pirate
+pirate_4035	4035	Pirate
+pirate_4036	4036	Pirate
+pirate_4037	4037	Pirate
+pirate_4038	4038	Pirate
+pirate_4039	4039	Pirate
+pirate_4040	4040	Pirate
+pirate_4041	4041	Pirate
+pirate_4042	4042	Pirate
+banker_4054	4054	Banker
+banker_4055	4055	Banker
+high_priest_4062	4062	High Priest
+galahad_4064	4064	Galahad
+monk_4068	4068	Monk
+bonzo_4069	4069	Bonzo
+morris_4072	4072	Morris
+big_dave_4073	4073	Big Dave
+joshua_4074	4074	Joshua
+grandpa_jack_4075	4075	Grandpa Jack
+forester_4076	4076	Forester
 denulth_4083	4083	Denulth
 sergeant_4084	4084	Sergeant
 sergeant_4085	4085	Sergeant
 soldier_4086	4086	Soldier
 soldier_4087	4087	Soldier
 soldier_4088	4088	Soldier
-soldier_4089	4089	Soldier
-soldier_4090	4090	Soldier
-soldier_4091	4091	Soldier
 saba_4093	4093	Saba
+tenzing_4094	4094	Tenzing
 eadburg_4095	4095	Eadburg
 archer_4096	4096	Archer
 archer_4097	4097	Archer
+archer_4098	4098	Archer
 guard_4099	4099	Guard
 guard_4100	4100	Guard
+harold_4101	4101	Harold
 tostig_4102	4102	Tostig
+eohric_4103	4103	Eohric
 servant_4104	4104	Servant
 dunstan_4105	4105	Dunstan
 wistan_4106	4106	Wistan
@@ -321,40 +811,142 @@ hygd_4110	4110	Hygd
 ceolburg_4111	4111	Ceolburg
 hild_4112	4112	Hild
 white_knight_4114	4114	White Knight
+eadgar_4118	4118	Eadgar
+godric_4119	4119	Godric
 rat_burgiss_4158	4158	Rat Burgiss
+outlaw_4167	4167	Outlaw
+outlaw_4168	4168	Outlaw
+outlaw_4169	4169	Outlaw
+outlaw_4170	4170	Outlaw
+outlaw_4171	4171	Outlaw
+outlaw_4172	4172	Outlaw
+outlaw_4173	4173	Outlaw
+outlaw_4174	4174	Outlaw
+outlaw_4175	4175	Outlaw
+outlaw_4176	4176	Outlaw
+hadley_4179	4179	Hadley
+gerald_4180	4180	Gerald
+almera_4181	4181	Almera
+embalmer_4202	4202	Embalmer
+carpenter_4203	4203	Carpenter
+siamun_4205	4205	Siamun
+priest_4207	4207	Priest
+priest_4208	4208	Priest
 donovan_the_family_handyman_4212	4212	Donovan the Family Handyman
 pierre_4213	4213	Pierre
 hobbes_4214	4214	Hobbes
 louisa_4215	4215	Louisa
+mary_4216	4216	Mary
 stanford_4217	4217	Stanford
 guard_4218	4218	Guard
 gossip_4219	4219	Gossip
 poison_salesman_4227	4227	Poison Salesman
 brother_omad_4244	4244	Brother Omad
 brother_cedric_4245	4245	Brother Cedric
+monk_4246	4246	Monk
+thief_4247	4247	Thief
+head_thief_4248	4248	Head Thief
 alrena_4249	4249	Alrena
+bravek_4252	4252	Bravek
+clerk_4255	4255	Clerk
+ted_rehnison_4263	4263	Ted Rehnison
+martha_rehnison_4264	4264	Martha Rehnison
+man_4270	4270	Man
+man_4271	4271	Man
 leela_4274	4274	Leela
 jail_guard_4276	4276	Jail guard
+jail_guard_4277	4277	Jail guard
 jail_guard_4278	4278	Jail guard
 jail_guard_4279	4279	Jail guard
 ned_4280	4280	Ned
+chancellor_hassan_4285	4285	Chancellor Hassan
 border_guard_4287	4287	Border Guard
 border_guard_4288	4288	Border Guard
 herman_caranos_4291	4291	Herman Caranos
 franklin_caranos_4292	4292	Franklin Caranos
 arnold_lydspor_4293	4293	Arnold Lydspor
 devin_mendelberg_4294	4294	Devin Mendelberg
+george_laxmeister_4295	4295	George Laxmeister
 ramara_du_croissant_4296	4296	Ramara du Croissant
+kathy_corkat_4299	4299	Kathy Corkat
 black_knight_4331	4331	Black Knight
 guard_4335	4335	Guard
 guard_4336	4336	Guard
+squire_4353	4353	Squire
+watchtower_wizard_4397	4397	Watchtower Wizard
 wizard_4398	4398	Wizard
+wizard_4399	4399	Wizard
+wizard_4400	4400	Wizard
+tower_guard_4405	4405	Tower guard
+colonel_radick_4406	4406	Colonel Radick
+jossik_4423	4423	Jossik
+larrissa_4425	4425	Larrissa
+vampyre_juvinate_4427	4427	Vampyre Juvinate
+vampyre_juvinate_4428	4428	Vampyre Juvinate
+vampyre_juvinate_4429	4429	Vampyre Juvinate
+vampyre_juvinate_4430	4430	Vampyre Juvinate
+elisabeta_4444	4444	Elisabeta
+aurel_4445	4445	Aurel
+sorin_4446	4446	Sorin
+luscion_4447	4447	Luscion
+sergiu_4448	4448	Sergiu
+radu_4449	4449	Radu
+grigore_4450	4450	Grigore
+ileana_4451	4451	Ileana
+valeria_4452	4452	Valeria
+emilia_4453	4453	Emilia
+florin_4454	4454	Florin
+teodor_4459	4459	Teodor
+gabriela_4461	4461	Gabriela
+razvan_4468	4468	Razvan
+luminata_4469	4469	Luminata
+olaf_hradson_4488	4488	Olaf Hradson
+volf_olafson_4489	4489	Volf Olafson
+ingrid_hradson_4490	4490	Ingrid Hradson
+chadwell_4527	4527	Chadwell
+grimesquit_4586	4586	Grimesquit
+phingspet_4587	4587	Phingspet
+hooknosed_jack_4588	4588	Hooknosed Jack
 jimmy_dazzler_4589	4589	Jimmy Dazzler
 the_face_4590	4590	The Face
+felkrash_4591	4591	Felkrash
+hetty_4619	4619	Hetty
+trufitus_4625	4625	Trufitus
 cook_4626	4626	Cook
 millie_miller_4627	4627	Millie Miller
 gillie_groats_4628	4628	Gillie Groats
-sir_tiffy_cashien_4687	4687	Sir Tiffy Cashien
+male_slave_4632	4632	Male slave
+rowdy_slave_4634	4634	Rowdy slave
+mercenary_captain_4635	4635	Mercenary Captain
+al_shabim_4637	4637	Al Shabim
+bedabin_nomad_4638	4638	Bedabin Nomad
+bedabin_nomad_guard_4639	4639	Bedabin Nomad Guard
+shantay_4642	4642	Shantay
+shantay_guard_4643	4643	Shantay Guard
+shantay_guard_4648	4648	Shantay Guard
+mine_cart_driver_4653	4653	Mine cart driver
+bedabin_nomad_fighter_4655	4655	Bedabin Nomad Fighter
+mercenary_4656	4656	Mercenary
+mercenary_4657	4657	Mercenary
+mercenary_4658	4658	Mercenary
+mercenary_4659	4659	Mercenary
+guard_4660	4660	Guard
+guard_4661	4661	Guard
+guard_4662	4662	Guard
+guard_4663	4663	Guard
+guard_4664	4664	Guard
+guard_4665	4665	Guard
+guard_4666	4666	Guard
+guard_4667	4667	Guard
+guard_4668	4668	Guard
+guard_4669	4669	Guard
+male_slave_4670	4670	Male slave
+male_slave_4671	4671	Male slave
+female_slave_4672	4672	Female slave
+female_slave_4673	4673	Female slave
+timfraku_4698	4698	Timfraku
+lubufu_4707	4707	Lubufu
+auguste_4715	4715	Auguste
 sir_vyvin_4736	4736	Sir Vyvin
 squire_4737	4737	Squire
 ghaslor_the_elder_4745	4745	Ghaslor the Elder
@@ -362,6 +954,7 @@ ali_the_carter_4746	4746	Ali the Carter
 usi_4747	4747	Usi
 nkuku_4748	4748	Nkuku
 garai_4749	4749	Garai
+habibah_4750	4750	Habibah
 meskhenet_4751	4751	Meskhenet
 zahra_4752	4752	Zahra
 zahur_4753	4753	Zahur
@@ -375,6 +968,7 @@ shiratti_the_custodian_4760	4760	Shiratti the Custodian
 rokuh_4761	4761	Rokuh
 nardah_banker_4762	4762	Nardah Banker
 parroty_pete_4769	4769	Parroty Pete
+sir_amik_varze_4771	4771	Sir Amik Varze
 fortress_guard_4773	4773	Fortress Guard
 fortress_guard_4774	4774	Fortress Guard
 fortress_guard_4775	4775	Fortress Guard
@@ -382,56 +976,135 @@ fortress_guard_4776	4776	Fortress Guard
 black_knight_captain_4777	4777	Black Knight Captain
 witch_4778	4778	Witch
 ezekial_lovecraft_4789	4789	Ezekial Lovecraft
+evil_dave_4806	4806	Evil Dave
+doris_4808	4808	Doris
+garv_4915	4915	Garv
+grubor_4916	4916	Grubor
+trobert_4917	4917	Trobert
+grip_4919	4919	Grip
+alfonse_the_waiter_4920	4920	Alfonse the waiter
+charlie_the_cook_4921	4921	Charlie the cook
+ice_queen_4922	4922	Ice Queen
 achietties_4923	4923	Achietties
 helemos_4924	4924	Helemos
 velrak_the_explorer_4925	4925	Velrak the explorer
+pirate_guard_4926	4926	Pirate Guard
 lord_daquarius_4929	4929	Lord Daquarius
+khazard_trooper_4969	4969	Khazard trooper
+khazard_commander_4972	4972	Khazard commander
+dimintheis_4984	4984	Dimintheis
+wizard_grayzag_5006	5006	Wizard Grayzag
+apothecary_5036	5036	Apothecary
 romeo_5037	5037	Romeo
 father_lawrence_5038	5038	Father Lawrence
 draul_leptoc_5039	5039	Draul Leptoc
-martina_scorsby_5041	5041	Martina Scorsby
-jeremy_clerksin_5042	5042	Jeremy Clerksin
+phillipa_5040	5040	Phillipa
+sanfew_5044	5044	Sanfew
 kaqemeex_5045	5045	Kaqemeex
+cyreg_paddlehorn_5046	5046	Cyreg Paddlehorn
+radigad_ponfit_5051	5051	Radigad Ponfit
+bailey_5066	5066	Bailey
 caroline_5067	5067	Caroline
+holgart_5069	5069	Holgart
+kent_5074	5074	Kent
+fisherman_5075	5075	Fisherman
+fisherman_5076	5076	Fisherman
+fisherman_5077	5077	Fisherman
+wizard_traiborn_5081	5081	Wizard Traiborn
 sir_prysin_5083	5083	Sir Prysin
+captain_rovin_5085	5085	Captain Rovin
 dark_wizard_5086	5086	Dark wizard
 dark_wizard_5087	5087	Dark wizard
 dark_wizard_5088	5088	Dark wizard
 dark_wizard_5089	5089	Dark wizard
 sylas_5118	5118	Sylas
+miazrqa_5125	5125	Miazrqa
+elissa_5138	5138	Elissa
+charlie_the_tramp_5209	5209	Charlie the Tramp
+katrine_5210	5210	Katrine
+straven_5212	5212	Straven
 curator_haig_halen_5214	5214	Curator Haig Halen
 benny_5216	5216	Benny
 thief_5217	5217	Thief
+thief_5218	5218	Thief
+thief_5219	5219	Thief
+thief_5220	5220	Thief
 seer_5231	5231	Seer
+thormac_5232	5232	Thormac
 monkey_minder_5235	5235	Monkey minder
+goreu_5297	5297	Goreu
+arvel_5299	5299	Arvel
+mawrth_5300	5300	Mawrth
+eoin_5302	5302	Eoin
+iona_5303	5303	Iona
 gpdt_employee_5313	5313	GPDT employee
 horacio_5315	5315	Horacio
 kangai_mau_5316	5316	Kangai Mau
 hajedy_5356	5356	Hajedy
+vigroy_5357	5357	Vigroy
+kaleb_paramaya_5358	5358	Kaleb Paramaya
+yohnus_5359	5359	Yohnus
+seravel_5360	5360	Seravel
+yanni_salika_5361	5361	Yanni Salika
+obli_5362	5362	Obli
+fernahei_5363	5363	Fernahei
+captain_shanks_5364	5364	Captain Shanks
+guard_captain_5383	5383	Guard Captain
+mazion_5386	5386	Mazion
+blaec_5387	5387	Blaec
+reeso_5388	5388	Reeso
 priest_5417	5417	Priest
+guard_5418	5418	Guard
+watchman_5420	5420	Watchman
+soldier_5421	5421	Soldier
 wyson_the_gardener_5422	5422	Wyson the gardener
-security_guard_5442	5442	Security Guard
+sigbert_the_adventurer_5423	5423	Sigbert the Adventurer
 cap_n_hand_5444	5444	Cap'n Hand
+bob_barter_5449	5449	Bob Barter
+murky_matt_5450	5450	Murky Matt
+relobo_blinyo_5451	5451	Relobo Blinyo
+lesser_fanatic_5514	5514	Lesser Fanatic
 the_wedge_5517	5517	The 'Wedge'
 two_pints_5519	5519	Two-pints
+jarr_5520	5520	Jarr
 le_sabr_5521	5521	Le-sabrè
 flax_keeper_5522	5522	Flax keeper
+hatius_cosaintus_5523	5523	Hatius Cosaintus
+sir_rebral_5524	5524	Sir Rebral
 toby_5525	5525	Toby
+thorodin_5526	5526	Thorodin
 twiggy_o_korn_5527	5527	Twiggy O'Korn
+hunting_expert_5529	5529	Hunting expert
+murphy_5607	5607	Murphy
+master_farmer_5730	5730	Master Farmer
+master_farmer_5731	5731	Master Farmer
+market_guard_5732	5732	Market Guard
+simon_templeton_5786	5786	Simon Templeton
 cap_n_izzy_no_beard_5789	5789	Cap'n Izzy No-Beard
 raulyn_5790	5790	Raulyn
 party_pete_5792	5792	Party Pete
+megan_5794	5794	Megan
 lucy_5795	5795	Lucy
 tanner_5809	5809	Tanner
 master_crafter_5810	5810	Master Crafter
 master_crafter_5811	5811	Master Crafter
 master_crafter_5812	5812	Master Crafter
+bork_sigmundson_5827	5827	Bork Sigmundson
 martin_the_master_gardener_5832	5832	Martin the Master Gardener
+gatekeeper_5840	5840	Gatekeeper
+zandar_horfyre_5841	5841	Zandar Horfyre
+patchy_5870	5870	Patchy
 flynn_5896	5896	Flynn
 wayne_5897	5897	Wayne
+betty_5905	5905	Betty
 probita_5906	5906	Probita
 grace_5919	5919	Grace
+bigredjapan_5921	5921	BigRedJapan
 jarvald_5937	5937	Jarvald
+khazard_trooper_5964	5964	Khazard trooper
+khazard_trooper_5965	5965	Khazard trooper
+torrcs_6019	6019	Torrcs
+marfet_6020	6020	Marfet
 guard_6056	6056	Guard
 ranging_guild_doorman_6057	6057	Ranging Guild Doorman
 leatherworker_6058	6058	Leatherworker
@@ -444,45 +1117,136 @@ tower_advisor_6064	6064	Tower Advisor
 tribal_weapon_salesman_6069	6069	Tribal Weapon Salesman
 competition_judge_6070	6070	Competition Judge
 ticket_merchant_6071	6071	Ticket Merchant
+jimmy_6072	6072	Jimmy
+ref_6073	6073	Ref
+ref_6074	6074	Ref
 rufus_6478	6478	Rufus
 barker_6524	6524	Barker
 fidelio_6525	6525	Fidelio
 sbott_6526	6526	Sbott
 roavar_6527	6527	Roavar
 herquin_6529	6529	Herquin
+rommik_6530	6530	Rommik
+romily_weaklax_6533	6533	Romily Weaklax
+sherlock_6586	6586	Sherlock
+dr_ford_6589	6589	Dr Ford
+sister_scarophia_6590	6590	Sister Scarophia
 rogue_6603	6603	Rogue
 bandit_6605	6605	Bandit
 dark_warrior_6606	6606	Dark warrior
 elder_chaos_druid_6607	6607	Elder Chaos druid
 captain_bentley_6650	6650	Captain Bentley
+mysterious_old_man_6742	6742	Mysterious Old Man
 leo_6746	6746	Leo
+drew_6771	6771	Drew
+gee_6816	6816	Gee
+man_6818	6818	Man
+kineer_7117	7117	Kineer
+falo_the_bard_7306	7306	Falo the Bard
 lisa_7317	7317	Lisa
 wesley_7369	7369	Wesley
+lieve_mccracken_7412	7412	Lieve McCracken
+count_check_7414	7414	Count Check
+amy_7417	7417	Amy
 zamorak_warrior_7418	7418	Zamorak warrior
 zamorak_warrior_7419	7419	Zamorak warrior
 zamorak_ranger_7420	7420	Zamorak ranger
+zamorak_ranger_7421	7421	Zamorak ranger
 zamorak_mage_7422	7422	Zamorak mage
 zamorak_mage_7423	7423	Zamorak mage
+mage_of_zamorak_7425	7425	Mage of Zamorak
+zamorak_crafter_7426	7426	Zamorak crafter
+zamorak_crafter_7427	7427	Zamorak crafter
+guard_7437	7437	Guard
+guard_7438	7438	Guard
+shield_master_7511	7511	Shield master
+bartender_7546	7546	Bartender
 slieve_7653	7653	Slieve
 breive_7654	7654	Breive
 krystilia_7663	7663	Krystilia
 hieve_7667	7667	Hieve
-kylie_minnow_7727	7727	Kylie Minnow
+eve_7672	7672	Eve
+solztun_7673	7673	Solztun
 kylie_minnow_7728	7728	Kylie Minnow
+barge_guard_7768	7768	Barge guard
+shop_keeper_7769	7769	Shop keeper
+fossil_collector_7770	7770	Fossil Collector
+peter_7772	7772	Peter
+charles_7773	7773	Charles
+john_7774	7774	John
+petrified_pete_7776	7776	Petrified Pete
+irene_7778	7778	Irene
+mattimeo_7787	7787	Mattimeo
+charles_charlington_7788	7788	Charles Charlington
 gaius_7798	7798	Gaius
+deranged_archaeologist_7806	7806	Deranged archaeologist
+emblem_trader_7943	7943	Emblem Trader
+alec_kincade_7950	7950	Alec Kincade
+ponts_the_bridgemaster_7951	7951	Ponts the Bridgemaster
+erdan_7952	7952	Erdan
+mysterious_adventurer_7954	7954	Mysterious Adventurer
+madame_caldarium_7984	7984	Madame Caldarium
+haris_7985	7985	Haris
+lord_marshal_brogan_7987	7987	Lord Marshal Brogan
 elder_chaos_druid_7995	7995	Elder Chaos druid
+crunchy_8001	8001	Crunchy
+tim_8002	8002	Tim
+diana_8036	8036	Diana
+jack_8037	8037	Jack
+ellen_8038	8038	Ellen
+freja_8039	8039	Freja
 brundt_the_chieftain_8048	8048	Brundt the Chieftain
-mercenary_8213	8213	Mercenary
-mercenary_8214	8214	Mercenary
+sarah_8134	8134	Sarah
 mercenary_8215	8215	Mercenary
+andras_8267	8267	Andras
+andras_8268	8268	Andras
+yenrab_8269	8269	Yenrab
+lahsram_8270	8270	Lahsram
+erodoeht_8271	8271	Erodoeht
+sister_sevi_8274	8274	Sister Sevi
+sister_toen_8275	8275	Sister Toen
+sister_yram_8276	8276	Sister Yram
+abigaila_8368	8368	Abigaila
+monk_of_zamorak_8400	8400	Monk of Zamorak
+monk_of_zamorak_8401	8401	Monk of Zamorak
+the_collector_8491	8491	The Collector
+survival_expert_8503	8503	Survival Expert
 jatix_8532	8532	Jatix
+seaman_morris_8631	8631	Seaman Morris
+saradominist_recruiter_8644	8644	Saradominist recruiter
+arthur_the_clue_hunter_8665	8665	Arthur the Clue Hunter
+banker_8666	8666	Banker
 ilfeen_8676	8676	Ilfeen
+davon_8680	8680	Davon
 zenesha_8681	8681	Zenesha
 aemad_8682	8682	Aemad
 kortan_8683	8683	Kortan
+roachey_8684	8684	Roachey
+frenita_8685	8685	Frenita
+tea_seller_8687	8687	Tea Seller
+fat_tony_8688	8688	Fat Tony
 noterazzo_8692	8692	Noterazzo
 diango_8693	8693	Diango
+brian_8694	8694	Brian
+monk_of_zamorak_8698	8698	Monk of Zamorak
+justine_8721	8721	Justine
+silver_merchant_8722	8722	Silver merchant
+gem_merchant_8723	8723	Gem merchant
+baker_8724	8724	Baker
+baker_8725	8725	Baker
+spice_seller_8726	8726	Spice seller
+fur_trader_8727	8727	Fur trader
+silk_merchant_8728	8728	Silk merchant
+mugger_8732	8732	Mugger
+captain_barnaby_8763	8763	Captain Barnaby
+captain_barnaby_8764	8764	Captain Barnaby
+knight_of_ardougne_8799	8799	Knight of Ardougne
+knight_of_ardougne_8800	8800	Knight of Ardougne
+knight_of_ardougne_8801	8801	Knight of Ardougne
+clerk_8968	8968	Clerk
 recruiter_8973	8973	Recruiter
+bryn_9020	9020	Bryn
+rhiannon_9052	9052	Rhiannon
 amrod_9053	9053	Amrod
 miriel_9054	9054	Miriel
 curufin_9055	9055	Curufin
@@ -509,6 +1273,7 @@ celegorm_9075	9075	Celegorm
 anaire_9076	9076	Anaire
 maeglin_9077	9077	Maeglin
 edrahil_9078	9078	Edrahil
+fingon_9079	9079	Fingon
 salgant_9080	9080	Salgant
 celebrian_9081	9081	Celebrian
 imin_9082	9082	Imin
@@ -516,6 +1281,7 @@ oropher_9083	9083	Oropher
 fingolfin_9084	9084	Fingolfin
 mahtan_9085	9085	Mahtan
 indis_9086	9086	Indis
+iminye_9087	9087	Iminye
 feanor_9088	9088	Feanor
 saeros_9089	9089	Saeros
 nellas_9090	9090	Nellas
@@ -551,6 +1317,7 @@ lady_carys_hefin_9125	9125	Lady Carys Hefin
 lord_iestin_iorwerth_9126	9126	Lord Iestin Iorwerth
 banker_9127	9127	Banker
 banker_9128	9128	Banker
+banker_9129	9129	Banker
 banker_9130	9130	Banker
 banker_9131	9131	Banker
 banker_9132	9132	Banker
@@ -563,6 +1330,7 @@ gladiator_9144	9144	Gladiator
 eluned_9145	9145	Eluned
 islwyn_9146	9146	Islwyn
 elena_9148	9148	Elena
+morvran_9149	9149	Morvran
 crefydd_9151	9151	Crefydd
 ystwyth_9152	9152	Ystwyth
 iwan_9153	9153	Iwan
@@ -583,9 +1351,88 @@ branwen_9167	9167	Branwen
 llio_9168	9168	Llio
 efa_9169	9169	Efa
 lliann_9170	9170	Lliann
+rhoddwr_tan_9175	9175	Rhoddwr Tan
+meddwl_ymlaen_llaw_9176	9176	Meddwl Ymlaen Llaw
+lleidr_golau_9177	9177	Lleidr Golau
+gwerin_hapus_9178	9178	Gwerin Hapus
+preswylwyr_dall_9179	9179	Preswylwyr Dall
+marwolaeth_dawnsio_9180	9180	Marwolaeth Dawnsio
 guard_9182	9182	Guard
 guard_9183	9183	Guard
 guard_9184	9184	Guard
 guard_9185	9185	Guard
+guard_9186	9186	Guard
+guard_9187	9187	Guard
+guard_9188	9188	Guard
 guard_9189	9189	Guard
 guard_9190	9190	Guard
+slippers_9197	9197	Slippers
+ed_9200	9200	Ed
+tide_9202	9202	Tide
+haskell_9272	9272	Haskell
+lokar_searunner_9306	9306	Lokar Searunner
+oath_lord_d_rows_9400	9400	Oath Lord D'rows
+oathbreaker_m_als_9401	9401	Oathbreaker M'als
+oathbreaker_e_piws_9402	9402	Oathbreaker E'piws
+oathbreaker_b_ats_9403	9403	Oathbreaker B'ats
+sister_aseret_9405	9405	Sister Aseret
+sister_naoj_9406	9406	Sister Naoj
+sister_salohcin_9407	9407	Sister Salohcin
+lumiere_9408	9408	Lumiere
+daer_krand_9409	9409	Daer Krand
+strong_ronny_9410	9410	Strong Ronny
+iorwerth_warrior_9502	9502	Iorwerth Warrior
+iorwerth_warrior_9503	9503	Iorwerth Warrior
+sleepwalker_9801	9801	Sleepwalker
+sleepwalker_9802	9802	Sleepwalker
+marten_10370	10370	Marten
+wizard_10371	10371	Wizard
+wizard_10372	10372	Wizard
+wizard_10373	10373	Wizard
+ferox_10377	10377	Ferox
+sigismund_10378	10378	Sigismund
+zamorakian_acolyte_10379	10379	Zamorakian Acolyte
+zamorakian_acolyte_10380	10380	Zamorakian Acolyte
+zamorakian_acolyte_10381	10381	Zamorakian Acolyte
+refugee_10383	10383	Refugee
+refugee_10384	10384	Refugee
+refugee_10385	10385	Refugee
+phabelle_bile_10386	10386	Phabelle Bile
+derse_venator_10387	10387	Derse Venator
+andros_mai_10388	10388	Andros Mai
+banker_10389	10389	Banker
+camarst_10392	10392	Camarst
+jarvald_10407	10407	Jarvald
+bob_10414	10414	Bob
+jeff_10415	10415	Jeff
+sarah_10416	10416	Sarah
+tau_10417	10417	Tau
+larry_10418	10418	Larry
+noella_10419	10419	Noella
+ross_10420	10420	Ross
+jess_10421	10421	Jess
+old_man_yarlo_10425	10425	Old Man Yarlo
+garl_10560	10560	Garl
+captain_pudi_10583	10583	Captain Pudi
+captain_dudi_10584	10584	Captain Dudi
+sailor_10604	10604	Sailor
+spirit_angler_10606	10606	Spirit Angler
+spirit_angler_10607	10607	Spirit Angler
+spirit_angler_10608	10608	Spirit Angler
+spirit_angler_10609	10609	Spirit Angler
+ferryman_sathwood_10610	10610	Ferryman Sathwood
+ferryman_nathwood_10611	10611	Ferryman Nathwood
+retired_sailor_10612	10612	Retired sailor
+gita_prymes_10613	10613	Gita Prymes
+taiman_10614	10614	Taiman
+koanee_10615	10615	Koanee
+timallus_10616	10616	Timallus
+lauretta_10617	10617	Lauretta
+ishmael_10618	10618	Ishmael
+bob_10619	10619	Bob
+shantay_guard_10634	10634	Shantay Guard
+atlas_10658	10658	Atlas
+murphy_10707	10707	Murphy
+zamorakian_recruiter_10732	10732	Zamorakian recruiter
+meredith_10733	10733	Meredith
+clerk_10759	10759	Clerk

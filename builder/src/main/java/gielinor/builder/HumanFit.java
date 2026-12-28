@@ -86,6 +86,26 @@ final class HumanFit {
         return out;
     }
 
+    /** Where a mesh's vertices stand, given in game units, on a body of a height in them. */
+    List<double[]> stood(Mesh mesh, double crown) {
+        double s = HEIGHT / crown;
+        List<double[]> out = new ArrayList<>();
+        for (double[] v : mesh.vertices) {
+            out.add(new double[]{v[0] * s, -v[1] * s, v[2] * s});
+        }
+        return out;
+    }
+
+    /** Where a standing point is bound that moves with one bone alone. */
+    double[] bound(double[] p, String bone) {
+        return backToBind(new Bound(p, new String[]{bone}, new double[]{1})).position();
+    }
+
+    /** A direction turned. */
+    static double[] turn(double[] v, double[][] turn) {
+        return turn(v, turn, new double[3]);
+    }
+
     /** A point going with `bone`, a hand or forearm filled out and brought to its grip. */
     private Bound limb(double[] p, String bone) {
         Bound bound = onSkin(p, bone, skins, false);
@@ -355,7 +375,7 @@ final class HumanFit {
     }
 
     /** The rotation turning unit vector `a` onto unit vector `b` (Rodrigues' formula), as a 3x3 matrix. */
-    private static double[][] rotation(double[] a, double[] b) {
+    static double[][] rotation(double[] a, double[] b) {
         double[] axis = ModelExporter.cross(a, b);
         double sin = Math.sqrt(ModelExporter.dot(axis, axis));
         double cos = ModelExporter.dot(a, b);

@@ -7,10 +7,10 @@ require "Gielinor_MonsterKinds"
 
 local TYPE = "gielinor_"
 -- What a creature takes to kill, by its hitpoints in the original. A beginner's bat takes about half a point off and a
--- master's rune scimitar two: a cow has 1.4, a green dragon 4.3 and the King Black Dragon 46. A boss is a proper fight:
+-- master's rune scimitar two: a cow has 1.4, a green dragon 4.3 and the King Black Dragon 61. A boss is a proper fight:
 -- a dozen good blows for a Barrows brother, and thirty for Vorkath.
 local function toughness(kind)
-    return kind.boss and kind.hitpoints ^ 0.7 or 0.5 * kind.hitpoints ^ 0.5
+    return kind.boss and kind.hitpoints ^ 0.75 or 0.5 * kind.hitpoints ^ 0.5
 end
 -- What a blow does to the part of the body it lands on, out of 100.
 local HARM = 2.4

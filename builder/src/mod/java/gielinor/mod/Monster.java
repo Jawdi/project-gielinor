@@ -88,13 +88,13 @@ public final class Monster extends IsoAnimal {
     private static final BodyPartType[] ARMOURED = {BodyPartType.Torso_Upper, BodyPartType.Torso_Lower, BodyPartType.Head, BodyPartType.UpperLeg_L, BodyPartType.UpperArm_L};
     private static final float SHOWN = 120;
 
-    /** The most a blow gains by being struck at arm's length, which is as far as one gets with anything of the game's own. */
-    private static final float ARMS_LENGTH = 2;
+    /** What a blow is multiplied by for how far off what's struck is: the game's own number for a little over arm's length. */
+    private static final float ARMS_LENGTH = 2.8F;
 
-    /** The game has a blow do more the further off the middle of what's struck is, which is a long way with a dragon's claw. */
+    /** The game has a blow do more the further off the middle of what's struck is, which is a long way with a dragon's claw. Here it's all one. */
     @Override
     public float Hit(HandWeapon weapon, IsoGameCharacter wielder, float damage, boolean ignored, float distance, boolean remote) {
-        return super.Hit(weapon, wielder, damage, ignored, weapon != null && !weapon.isRanged() ? Math.min(distance, ARMS_LENGTH) : distance, remote);
+        return super.Hit(weapon, wielder, damage, ignored, weapon != null && !weapon.isRanged() ? ARMS_LENGTH : distance, remote);
     }
 
     /** The most of a boss's health one blow takes, however lucky. */

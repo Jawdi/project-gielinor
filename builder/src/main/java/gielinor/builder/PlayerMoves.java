@@ -145,13 +145,32 @@ final class PlayerMoves {
         }
     }
 
-    /** How a body turned at the hips in Zomboid's fighting stances has its pelvis, and where its spine starts from there. */
-    private static final double[] STANCE = MonsterRig.unstretched(new double[] {0.01, 0.87, -0.49, 0.002, 0.98, 0.08, 0.17, 0.491, 0.18, -0.48, -0.86, 0.011}), WAIST = {0.051, 0.005, 0};
+    /**
+     * How Zomboid has the hips, which are its own while somebody's upper half moves as the game's do: standing, walking,
+     * running, or turned away as they are by anyone ready to fight.
+     */
+    enum Stance {
+        IDLE(0, 1, 0, 0.003, 1, 0, 0, 0.505, 0, 0, -1, 0.012), WALK(0, 1, 0, 0, 0.99, 0, -0.17, 0.498, -0.17, 0, -0.99, 0.012),
+        RUN(0, 1, 0, 0, 0.97, 0, -0.26, 0.511, -0.26, 0, -0.97, -0.045), AIM(0.01, 0.87, -0.49, 0.002, 0.98, 0.08, 0.17, 0.491, 0.18, -0.48, -0.86, 0.011);
+
+        private final double[] hips;
+
+        Stance(double... hips) {
+            this.hips = MonsterRig.unstretched(hips);
+        }
+    }
+
+    /** Where a spine starts from the hips. */
+    private static final double[] WAIST = {0.051, 0.005, 0};
+    /** How Zomboid's hands have whatever's in them that isn't the game's: turned and placed so from the hand. */
+    private static final double[] RIGHT_HOLDS = {-0.228, 0.067, -0.971, 0.079, -0.08, 0.993, 0.087, -0.014, 0.97, 0.098, -0.221, 0.019},
+        LEFT_HOLDS = {0.992, 0.082, -0.095, 0.079, 0.08, -0.996, -0.024, 0.016, -0.096, 0.017, -0.995, 0.024};
 
     /** One of the game's animations with something held: how every group is moved at moments through it. */
     final class Move {
         /** What the hands hold, which may be nothing. */
         final List<Held> held;
+        private final double[] hips;
         /** Whether the game puts away what's in the right hand for it. */
         private final boolean putAway;
         private final List<Double> times = new ArrayList<>();
@@ -159,8 +178,9 @@ final class PlayerMoves {
         /** How long it is, in seconds, and when what's held is at its fastest, which is when a blow lands. */
         double length, contact;
 
-        private Move(SequenceDefinition sequence, List<Held> held, boolean loops) throws IOException {
+        private Move(SequenceDefinition sequence, List<Held> held, boolean loops, Stance stance) throws IOException {
             this.held = held;
+            this.hips = stance.hips;
             this.putAway = sequence.rightHandItem == 0;
             var all = new Mesh();
             all.vertices.addAll(body.vertices);
@@ -271,18 +291,18 @@ final class PlayerMoves {
                 }
             });
             // Hips turn with the chest in the game, and here they don't, so the chest can only turn so far from them.
-            double[] hips = MonsterRig.times(moved(STANCE, new double[3]), MonsterRig.inverse(moved(rest.get("Bip01_Pelvis"), new double[3])));
-            double[] chest = moved(turned(at(time, lead("Bip01_Spine1"))), new double[3]), from = MonsterRig.times(chest, MonsterRig.inverse(hips));
+            double[] below = MonsterRig.times(moved(hips, new double[3]), MonsterRig.inverse(moved(rest.get("Bip01_Pelvis"), new double[3])));
+            double[] chest = moved(turned(at(time, lead("Bip01_Spine1"))), new double[3]), from = MonsterRig.times(chest, MonsterRig.inverse(below));
             double round = Math.atan2(-from[8], from[0]), less = TWISTS * Math.tanh(round / TWISTS) - round;
             double[] back = {Math.cos(less), 0, Math.sin(less), 0, 0, 1, 0, 0, -Math.sin(less), 0, Math.cos(less), 0};
             game.replaceAll((bone, at) -> MonsterRig.times(back, at));
             // And the turn is shared along the back, or it would all be in the waist.
-            game.put("Bip01_Spine", MonsterRig.times(MonsterRig.unstretched(between(hips, MonsterRig.times(back, chest), 0.5)), moved(rest.get("Bip01_Spine"), new double[3])));
+            game.put("Bip01_Spine", MonsterRig.times(MonsterRig.unstretched(between(below, MonsterRig.times(back, chest), 0.5)), moved(rest.get("Bip01_Spine"), new double[3])));
             var out = new LinkedHashMap<String, double[]>();
             // The legs are Zomboid's own, standing or walking, so the waist makes up for how they have the hips.
-            out.put("Bip01_Pelvis", STANCE);
-            out.put("Bip01", MonsterRig.times(STANCE, MonsterRig.inverse(skeleton.frame("Bip01_Pelvis"))));
-            out.put("Bip01_Spine", moved(game.get("Bip01_Spine"), MonsterRig.apply(STANCE, WAIST)));
+            out.put("Bip01_Pelvis", hips);
+            out.put("Bip01", MonsterRig.times(hips, MonsterRig.inverse(skeleton.frame("Bip01_Pelvis"))));
+            out.put("Bip01_Spine", moved(game.get("Bip01_Spine"), MonsterRig.apply(hips, WAIST)));
             for (String[] joint : BODY) {
                 double[] where = MonsterRig.apply(MonsterRig.inverse(rest.get(joint[1])), place(rest.get(joint[0])));
                 out.put(joint[0], moved(game.get(joint[0]), MonsterRig.apply(out.get(joint[1]), where)));
@@ -292,6 +312,8 @@ final class PlayerMoves {
             // What's held in both hands stays in both.
             boolean both = held.size() == 1 && held.get(0).right && onHandle(held.get(0), time);
             arm("L", game, out, both ? ModelExporter.add(shift, missing) : shift);
+            out.put("Bip01_Prop1", MonsterRig.times(out.get("Bip01_R_Hand"), RIGHT_HOLDS));
+            out.put("Bip01_Prop2", MonsterRig.times(out.get("Bip01_L_Hand"), LEFT_HOLDS));
             for (var one : held) {
                 // Turned as the game has it, in the fist where Zomboid has it.
                 double[] hand = out.get(one.right ? "Bip01_R_Hand" : "Bip01_L_Hand");
@@ -368,8 +390,8 @@ final class PlayerMoves {
         }
     }
 
-    Move move(int sequence, List<Held> held, boolean loops) throws IOException {
-        var move = new Move(source.sequence(sequence), held, loops);
+    Move move(int sequence, List<Held> held, boolean loops, Stance stance) throws IOException {
+        var move = new Move(source.sequence(sequence), held, loops, stance);
         if (!held.isEmpty() && !loops) {
             move.findContact();
         }

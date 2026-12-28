@@ -44,6 +44,19 @@ final class Swings {
         }
     }
     private static final String[] CARRIES = {"Idle", "Walk", "Run"};
+    private static final PlayerMoves.Stance[] STANCES = {PlayerMoves.Stance.IDLE, PlayerMoves.Stance.WALK, PlayerMoves.Stance.RUN};
+    /** How the game's people take a blow, by what they're holding: with nothing, or something of Zomboid's, as with their bare hands. */
+    private static final Map<String, Integer> BLOCKS = new LinkedHashMap<>();
+    private static final String NOTHING = "Nothing";
+    /** How long that takes, in seconds, at the most. */
+    private static final double BLOCK = 0.55;
+    static {
+        Object[] blocks = {"Slash", 388, "Sword", 388, "Dagger", 397, "TwoHanded", 410, "Godsword", 7056, "Axe", 397, "Greataxe", 424, "Pickaxe", 397, "Mace", 403, "Hammers", 424, "Maul", 1666,
+            "Bludgeon", 1666, "Flail", 2063, "Spear", 430, "Warspear", 2079, "Halberd", 430, "Scythe", 430, "Staff", 420, "BlackStaff", 420, "Wand", 424, "Whip", 1659, "Claws", 397, NOTHING, 424};
+        for (int i = 0; i < blocks.length; i += 2) {
+            BLOCKS.put((String) blocks[i], (Integer) blocks[i + 1]);
+        }
+    }
     /** How long before a blow lands and after it, at the least and the most, in seconds, and models a second of what bends, and the most of one move. */
     private static final double[] BEFORE = {0.28, 0.4}, AFTER = {0.35, 0.6};
     private static final int BENDS = 30, MOST_BENDS = 40;
@@ -83,7 +96,7 @@ final class Swings {
         return switch (item.category) {
             case 21 -> "Slash";
             case 25 -> name.contains("dagger") || name.equals("knife") ? "Dagger" : "Sword";
-            case 61 -> "TwoHanded";
+            case 61 -> item.wearPos2 == ItemConverter.SHIELD_SLOT ? "TwoHanded" : "Slash";
             case 35 -> "Axe";
             case 67 -> "Pickaxe";
             case 39, 26, 92 -> "Mace";
@@ -127,7 +140,7 @@ final class Swings {
             var written = new LinkedHashMap<Integer, PlayerMoves.Move>();
             for (int sequence : new int[] {kind.usual, kind.over, kind.under}) {
                 if (!written.containsKey(sequence)) {
-                    var move = moves.move(sequence, first, false);
+                    var move = moves.move(sequence, first, false, PlayerMoves.Stance.AIM);
                     move.pace(Math.clamp(move.contact, BEFORE[0], BEFORE[1]), Math.clamp(move.length - move.contact, AFTER[0], AFTER[1]));
                     written.put(sequence, move);
                     moves.write(anims.resolve(animation(kind, sequence) + ".X"), animation(kind, sequence), move);
@@ -143,34 +156,35 @@ final class Swings {
             }
             int[] ways = CARRIED.get(kind.name);
             for (int i = 0; ways != null && i < CARRIES.length; i++) {
-                String name = "Gielinor_" + kind.name + "_" + CARRIES[i];
-                moves.write(anims.resolve(name + ".X"), name, moves.move(ways[i], first, true));
-                Files.writeString(carries.resolve(name + ".xml"), carrying(kind, i, name));
-                if (i == 2) {
-                    Files.writeString(carries.resolve("Gielinor_" + kind.name + "_Sprint.xml"), carrying(kind, 3, name));
+                count += carry(moves, kind.name, i, false, moves.move(ways[i], first, true, STANCES[i]), anims, carries);
+                if (i < 2) {
+                    count += carry(moves, kind.name, i, true, moves.move(ways[i], first, true, PlayerMoves.Stance.AIM), anims, carries);
                 }
-                count++;
             }
+            count += block(moves, kind.name, first, anims, carries);
             for (String type : entry.getValue()) {
                 var held = models.held.get(type);
-                if (held == null || ways == null || !held.get(0).bends()) {
+                if (held == null || !held.get(0).bends()) {
                     continue;
                 }
                 list.append("    ").append(type).append(" = {");
                 for (var move : written.entrySet()) {
-                    bend(models, type, held.get(0), animation(kind, move.getKey()), move.getValue(), moves.move(move.getKey(), held, false), script, list, media);
+                    bend(models, type, held.get(0), animation(kind, move.getKey()), move.getValue(), moves.move(move.getKey(), held, false, PlayerMoves.Stance.AIM), script, list, media);
                 }
-                for (int i = 0; i < CARRIES.length; i++) {
-                    var carried = moves.move(ways[i], held, true);
+                var blocked = blocking(moves, kind.name, held, PlayerMoves.Stance.AIM);
+                bend(models, type, held.get(0), "Gielinor_" + kind.name + "_Block", blocked, blocked, script, list, media);
+                for (int i = 0; ways != null && i < CARRIES.length; i++) {
+                    var carried = moves.move(ways[i], held, true, STANCES[i]);
                     bend(models, type, held.get(0), "Gielinor_" + kind.name + "_" + CARRIES[i], carried, carried, script, list, media);
                 }
                 list.append("},\n");
             }
         }
+        count += block(moves, NOTHING, List.of(), anims, carries);
         list.append("}, casts = {\n");
         var staff = weapons.keySet().stream().filter(type -> "Staff".equals(of(weapons.get(type)))).map(models.held::get).filter(Objects::nonNull).findFirst().orElse(List.of());
         for (var cast : CASTS) {
-            var move = moves.move(cast.sequence, staff, false);
+            var move = moves.move(cast.sequence, staff, false, PlayerMoves.Stance.AIM);
             move.contact = move.length * cast.leaves / cast.length;
             move.pace(cast.leaves, cast.length - cast.leaves);
             String name = "Gielinor_Cast_" + cast.name;
@@ -184,22 +198,61 @@ final class Swings {
         return script.toString();
     }
 
-    /** Carrying something: only the arms, over however Zomboid has the rest standing, walking or running (at a sprint for 3). */
-    private static String carrying(Kind kind, int way, String animation) {
-        String conditions = condition("RightHandMask", "STRING", CARRYING + kind.name.toLowerCase(Locale.ROOT));
-        if (way > 0) {
-            conditions += condition("ismoving", "BOOL", "true") + condition("isRunning", "BOOL", way == 2 ? "true" : "false") + condition("isSprinting", "BOOL", way == 3 ? "true" : "false");
+    /** Writes one way of carrying something: standing, walking or running, and ready to fight or not. */
+    private static int carry(PlayerMoves moves, String kind, int way, boolean ready, PlayerMoves.Move move, Path anims, Path nodes) throws IOException {
+        String name = "Gielinor_" + kind + "_" + (ready ? "Aim" : "") + CARRIES[way], mask = CARRYING + kind.toLowerCase(Locale.ROOT);
+        moves.write(anims.resolve(name + ".X"), name, move);
+        for (boolean sprints : way == 2 ? new boolean[] {false, true} : new boolean[] {false}) {
+            String conditions = condition("RightHandMask", "STRING", mask) + condition("Aim", "BOOL", Boolean.toString(ready));
+            if (way > 0) {
+                conditions += condition("ismoving", "BOOL", "true");
+            }
+            if (way > 0 && !ready) {
+                conditions += condition("isRunning", "BOOL", Boolean.toString(way == 2 && !sprints)) + condition("isSprinting", "BOOL", Boolean.toString(sprints));
+            }
+            Files.writeString(nodes.resolve(name + (sprints ? "_Sprint" : "") + ".xml"), carrying(name + (sprints ? "Sprint" : ""), name, true, conditions));
         }
-        var bones = new StringBuilder("\t<m_SubStateBoneWeights>\n\t\t<boneName>Bip01</boneName>\n\t\t<weight>0.00</weight>\n\t</m_SubStateBoneWeights>\n");
-        for (String bone : List.of("Bip01_R_Clavicle", "Bip01_L_Clavicle", "Bip01_Prop1", "Bip01_Prop2")) {
-            bones.append("\t<m_SubStateBoneWeights>\n\t\t<boneName>").append(bone).append("</boneName>\n\t</m_SubStateBoneWeights>\n");
-        }
-        return "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<animNode>\n\t<m_Name>" + animation + (way == 3 ? "Sprint" : "") + "</m_Name>\n\t<m_Priority>10</m_Priority>\n\t<m_AnimName>" + animation
-            + "</m_AnimName>\n\t<m_BlendTime>0.20</m_BlendTime>\n\t<m_BlendOutTime>0.25</m_BlendOutTime>\n\t<m_SyncTrackingEnabled>false</m_SyncTrackingEnabled>\n" + conditions + bones + "</animNode>\n";
+        return 1;
     }
 
-    /** What the mod has the game's right hand called while something's carried its own way: this, and its kind. */
-    private static final String CARRYING = "gielinor";
+    /** Somebody taking a blow with something in their hands. */
+    private static PlayerMoves.Move blocking(PlayerMoves moves, String kind, List<PlayerMoves.Held> held, PlayerMoves.Stance stance) throws IOException {
+        var move = moves.move(BLOCKS.get(kind), held, false, stance);
+        double by = Math.min(1, BLOCK / move.length), before = held.isEmpty() ? move.length / 2 : move.contact;
+        move.contact = before;
+        move.pace(before * by, (move.length - before) * by);
+        return move;
+    }
+
+    private static int block(PlayerMoves moves, String kind, List<PlayerMoves.Held> held, Path anims, Path nodes) throws IOException {
+        for (boolean ready : new boolean[] {false, true}) {
+            String name = "Gielinor_" + kind + "_" + (ready ? "Aim" : "") + "Block";
+            moves.write(anims.resolve(name + ".X"), name, blocking(moves, kind, held, ready ? PlayerMoves.Stance.AIM : PlayerMoves.Stance.IDLE));
+            Files.writeString(nodes.resolve(name + ".xml"), carrying(name, name, false, condition("RightHandMask", "STRING", BLOCKING) + condition("Aim", "BOOL", Boolean.toString(ready))
+                + (kind.equals(NOTHING) ? "" : condition("GielinorSwing", "STRING", kind))));
+        }
+        return 2;
+    }
+
+    /** A node of the layer the game has carry things over however somebody's standing or getting about: all of them from the waist up. */
+    private static String carrying(String name, String animation, boolean loops, String conditions) {
+        return "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<animNode>\n\t<m_Name>" + name + "</m_Name>\n\t<m_Priority>10</m_Priority>\n\t<m_AnimName>" + animation + "</m_AnimName>\n\t<m_Looped>" + loops
+            + "</m_Looped>\n\t<m_BlendTime>" + (loops ? "0.20" : "0.08") + "</m_BlendTime>\n\t<m_BlendOutTime>0.20</m_BlendOutTime>\n\t<m_SyncTrackingEnabled>false</m_SyncTrackingEnabled>\n" + conditions
+            + UPPER_HALF + "</animNode>\n";
+    }
+
+    /** The bones from the waist up, as a node has them. */
+    private static final String UPPER_HALF;
+    static {
+        var bones = new StringBuilder();
+        for (String bone : List.of("Bip01_Spine1", "Bip01_Neck", "Bip01_BackPack", "Bip01_Prop1", "Bip01_Prop2")) {
+            bones.append("\t<m_SubStateBoneWeights>\n\t\t<boneName>").append(bone).append("</boneName>\n\t</m_SubStateBoneWeights>\n");
+        }
+        UPPER_HALF = bones.append("\t<m_SubStateBoneWeights>\n\t\t<boneName>Bip01_Spine</boneName>\n\t\t<includeDescendants>false</includeDescendants>\n\t</m_SubStateBoneWeights>\n").toString();
+    }
+
+    /** What the mod has the game's right hand called while something's carried its own way (this, and its kind), and while a blow's taken. */
+    private static final String CARRYING = "gielinor", BLOCKING = "gielinorblock";
 
     private static String animation(Kind kind, int sequence) {
         return "Gielinor_" + kind.name + "_" + sequence;
@@ -228,14 +281,9 @@ final class Swings {
     }
 
     private static String node(String name, int priority, String animation, String speed, String conditions, String events) {
-        var bones = new StringBuilder();
-        for (String bone : List.of("Bip01_Spine1", "Bip01_Neck", "Bip01_BackPack", "Bip01_Prop1", "Bip01_Prop2")) {
-            bones.append("\t<m_SubStateBoneWeights>\n\t\t<boneName>").append(bone).append("</boneName>\n\t</m_SubStateBoneWeights>\n");
-        }
-        bones.append("\t<m_SubStateBoneWeights>\n\t\t<boneName>Bip01_Spine</boneName>\n\t\t<includeDescendants>false</includeDescendants>\n\t</m_SubStateBoneWeights>\n");
         return "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<animNode>\n\t<m_Name>" + name + "</m_Name>\n\t<m_Priority>4</m_Priority>\n\t<m_ConditionPriority>" + priority + "</m_ConditionPriority>\n\t<m_AnimName>"
             + animation + "</m_AnimName>\n\t<m_Looped>false</m_Looped>\n\t<m_BlendTime>0.10</m_BlendTime>\n\t<m_BlendOutTime>0.25</m_BlendOutTime>\n\t<m_EarlyTransitionOut>true</m_EarlyTransitionOut>\n"
-            + "\t<m_SpeedScale>" + speed + "</m_SpeedScale>\n" + conditions + events + bones + "</animNode>\n";
+            + "\t<m_SpeedScale>" + speed + "</m_SpeedScale>\n" + conditions + events + UPPER_HALF + "</animNode>\n";
     }
 
     /** A swing: when it's played, and when it strikes. */

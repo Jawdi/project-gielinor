@@ -23,6 +23,8 @@ final class ItemConverter {
 
     /** The equipment slot a weapon sits in. */
     static final int WEAPON_SLOT = 3;
+    /** The one for a shield: what takes this as well as the weapon's needs both hands. */
+    static final int SHIELD_SLOT = 5;
 
     /** What an item becomes in Zomboid. */
     enum Role {
@@ -162,7 +164,7 @@ final class ItemConverter {
                 case 67: return Role.PICKAXE;
                 case 21, 150, 65: return Role.SLASH;
                 case 25: return Role.STAB;
-                case 61: return Role.TWO_HANDED;
+                case 61: return item.wearPos2 == SHIELD_SLOT ? Role.TWO_HANDED : Role.SLASH;
                 case 39, 26, 92: return Role.BLUNT;
                 case 36, 66, 273, 1588, 1193: return Role.POLEARM;
                 case 1, 42: return Role.STAFF;

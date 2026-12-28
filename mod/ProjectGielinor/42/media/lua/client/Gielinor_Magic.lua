@@ -86,18 +86,23 @@ local function gesture(does)
     return does.id:find("wave") and "wave" or does.id:find("surge") and "surge" or "strike"
 end
 
--- Casts the chosen spell. True if it's cast, false if it can't be, and nil if the last one's barely gone.
+-- Whoever a character's pointing at, or whoever's right in front of them if that's nobody.
+local function aimed(character)
+    local x, y = pointed(character)
+    local ahead = character:getForwardDirection()
+    return gielinorAim(character, x, y, REACH) or gielinorAim(character, character:getX() + ahead:getX() * 1.5, character:getY() + ahead:getY() * 1.5, REACH)
+end
+
+-- Casts the chosen spell. True if it's cast, false if they haven't what it takes, and nil if there's nobody to cast it at or the last one's barely gone.
 function API.strike(character, does)
     local now, player = getTimestampMs(), character:getPlayerNum()
     if (ready[player] or 0) > now then return nil end
-    local x, y = pointed(character)
-    local target = gielinorAim(character, x, y, REACH)
-    if not target then return false end
-    if does.undead and not gielinorUndead(target) then character:setHaloNote("This spell only affects the undead") return false end
+    local target = aimed(character)
+    if not target then return nil end
+    if does.undead and not gielinorUndead(target) then character:setHaloNote("This spell only affects the undead") return nil end
     local why = GielinorSpells.why(character, does)
     if why then
         character:setHaloNote(why)
-        ready[player] = now + PAUSE
         return false
     end
     if not GielinorSpells.spend(character, does) then return false end
@@ -276,7 +281,7 @@ Hook.Attack.Add(function(character, chargeDelta, weapon)
     if instanceof(character, "IsoPlayer") and character:isLocalPlayer() then
         local does = GielinorSpells.isStaff(weapon) and not character:getVehicle() and not character:isDoShove() and API.chosen(character)
         local cast = does and API.strike(character, does)
-        -- Between one spell and the next they wait, rather than hit out with the staff.
+        -- Somebody with a spell to cast waits till they can, and only hits out with the staff if they've no runes for it.
         if does and cast == nil then return end
         if not cast then character:clearVariable("GielinorCasting") end
     end

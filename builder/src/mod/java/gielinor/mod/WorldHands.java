@@ -2,6 +2,7 @@ package gielinor.mod;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.WeakHashMap;
 import java.util.regex.Pattern;
 import se.krka.kahlua.integration.annotations.LuaMethod;
 import se.krka.kahlua.vm.KahluaTable;
@@ -19,7 +20,11 @@ import zombie.scripting.objects.ModelScript;
 public final class WorldHands {
     private static final String MODULE = "Gielinor.";
     /** What the builder calls the model of what's in the left hand, and how the names of its ways of carrying begin. */
-    private static final String LEFT = "_Left", CARRYING = "gielinor";
+    private static final String LEFT = "_Left", CARRYING = "gielinor", BLOCKING = "gielinorblock";
+    /** How long somebody guards themselves for, and how long there is between that and the next time, in milliseconds. */
+    private static final int GUARDS = 550, BETWEEN = 100;
+    /** Whoever's guarding themselves, and until when. */
+    private static final Map<IsoPlayer, Long> guarded = new WeakHashMap<>();
 
     /** A lash through one animation: a model for each moment, and how long they take together, in seconds. */
     private record Bend(Model[] models, double seconds) {
@@ -41,10 +46,11 @@ public final class WorldHands {
     @LuaMethod(name = "gielinorHands", global = true)
     public static void hands(IsoPlayer player, KahluaTable bending, String carried) {
         list = bending;
-        // The game has a way to carry an umbrella or a torch, and this is one more.
+        // The game has ways to carry an umbrella or a torch, and these are more of them. It crouches with a weapon in its own way.
         String mask = player.getPrimaryHandMask();
-        if (carried != null) {
-            player.setPrimaryHandMask(carried);
+        String now = player.isSneaking() ? null : System.currentTimeMillis() < guarded.getOrDefault(player, 0L) ? BLOCKING : carried;
+        if (now != null) {
+            player.setPrimaryHandMask(now);
         } else if (mask != null && mask.startsWith(CARRYING)) {
             player.setPrimaryHandMask("");
         }
@@ -55,10 +61,18 @@ public final class WorldHands {
         left(player, type);
         var known = bends.computeIfAbsent(type, WorldHands::read);
         if (!known.isEmpty()) {
-            Model now = at(player, known);
-            if (now != null && now.isReady()) {
-                player.primaryHandModel.model = now;
+            Model bent = at(player, known);
+            if (bent != null && bent.isReady()) {
+                player.primaryHandModel.model = bent;
             }
+        }
+    }
+
+    /** Somebody guards themselves from a blow, as the original has them do with whatever they're holding. It gets in the way of nothing they're doing. */
+    static void block(IsoPlayer player) {
+        long now = System.currentTimeMillis();
+        if (now > guarded.getOrDefault(player, 0L) + BETWEEN && !(player.getPrimaryHandItem() instanceof HandWeapon weapon && weapon.isRanged())) {
+            guarded.put(player, now + GUARDS);
         }
     }
 
@@ -79,7 +93,8 @@ public final class WorldHands {
         Model carried = null;
         if (player.getAnimationPlayer() != null) {
             for (var track : player.getAnimationPlayer().getMultiTrack().getTracks()) {
-                var bend = known.get(track.getName());
+                // Ready to fight or not, it bends the same.
+                var bend = known.get(track.getName().replace("_Aim", "_"));
                 if (bend != null && track.getBlendWeight() > 0.3F) {
                     var model = pick(bend, track.getCurrentTrackTime() / Math.max(0.01F, track.getDuration()));
                     if (!CARRY.matcher(track.getName()).find()) {

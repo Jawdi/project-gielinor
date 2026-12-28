@@ -1,8 +1,5 @@
 package gielinor.mod;
 
-import java.util.Map;
-import java.util.Set;
-import java.util.WeakHashMap;
 import zombie.GameTime;
 import zombie.Lua.LuaEventManager;
 import zombie.characters.BodyDamage.BodyPartType;
@@ -36,10 +33,6 @@ final class MonsterBehavior extends BaseAnimalBehavior {
     private static final float SHOT = 0.28F, SHOT_SPEED = 15;
     /** How much poison a poisonous blow leaves, of 100, and how much a burn hurts. */
     private static final float POISON = 12, BURN = 8;
-    /** How long at the least between one flinch and the next, in milliseconds, and what somebody can be doing when they flinch. */
-    private static final int FLINCHES = 5000;
-    private static final Set<String> AT_EASE = Set.of("idle", "movement", "run", "strafe", "aim");
-    private static final Map<IsoPlayer, Long> steady = new WeakHashMap<>();
     private final Monster monster;
     /** What it does besides, if it's a boss. */
     private final BossMoves moves;
@@ -107,20 +100,8 @@ final class MonsterBehavior extends BaseAnimalBehavior {
             part.setBurned();
             part.AddDamage(BURN);
         }
-        flinch(player);
-    }
-
-    /**
-     * The game has somebody flinch at every blow, and they can't strike back or get away until they're over it. With a boss and
-     * its bodyguards at them that's most of the time, and in the original it's none of it. Here it's now and then, and never
-     * in the middle of a swing.
-     */
-    private static void flinch(IsoPlayer player) {
-        long now = System.currentTimeMillis();
-        if (now >= steady.getOrDefault(player, 0L) && !player.hasHitReaction() && AT_EASE.contains(player.getActionStateName())) {
-            steady.put(player, now + FLINCHES);
-            player.setHitReaction("HitReaction");
-        }
+        // The game has somebody reel at every blow, and they can't strike back or get away until they're over it. The original has them guard themselves and get on.
+        WorldHands.block(player);
     }
 
     @Override

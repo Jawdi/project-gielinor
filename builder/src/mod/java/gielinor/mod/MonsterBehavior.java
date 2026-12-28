@@ -1,5 +1,8 @@
 package gielinor.mod;
 
+import java.util.Map;
+import java.util.Set;
+import java.util.WeakHashMap;
 import zombie.GameTime;
 import zombie.Lua.LuaEventManager;
 import zombie.characters.BodyDamage.BodyPartType;
@@ -33,6 +36,10 @@ final class MonsterBehavior extends BaseAnimalBehavior {
     private static final float SHOT = 0.28F, SHOT_SPEED = 15;
     /** How much poison a poisonous blow leaves, of 100, and how much a burn hurts. */
     private static final float POISON = 12, BURN = 8;
+    /** How long at the least between one time somebody reels and the next, in milliseconds, and what they can be doing when they do. */
+    private static final int REELS = 5000;
+    private static final Set<String> AT_EASE = Set.of("idle", "movement", "run", "strafe", "aim");
+    private static final Map<IsoPlayer, Long> steady = new WeakHashMap<>();
     private final Monster monster;
     /** What it does besides, if it's a boss. */
     private final BossMoves moves;
@@ -100,8 +107,24 @@ final class MonsterBehavior extends BaseAnimalBehavior {
             part.setBurned();
             part.AddDamage(BURN);
         }
-        // The game has somebody reel at every blow, and they can't strike back or get away until they're over it. The original has them guard themselves and get on.
-        WorldHands.block(player);
+        reel(player);
+    }
+
+    /**
+     * The game has somebody reel at every blow, and they can't strike back or get away until they're over it. With a boss and
+     * its bodyguards at them that's most of the time. So it's now and then, never in the middle of a swing or a spell, and
+     * otherwise they guard themselves and get on, as in the original.
+     */
+    private static void reel(IsoPlayer player) {
+        long now = System.currentTimeMillis();
+        if (now >= steady.getOrDefault(player, 0L) && !player.hasHitReaction() && !player.isPerformingAttackAnimation() && AT_EASE.contains(player.getActionStateName())) {
+            steady.put(player, now + REELS);
+            // The game has nobody reel until this says it wasn't another player, and first says so when a zombie bites them.
+            player.setVariable("hitpvp", false);
+            player.setHitReaction("HitReaction");
+        } else {
+            WorldHands.block(player);
+        }
     }
 
     @Override

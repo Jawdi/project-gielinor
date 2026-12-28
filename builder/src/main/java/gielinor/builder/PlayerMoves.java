@@ -52,6 +52,13 @@ final class PlayerMoves {
     /** Where the game's shoulders, elbows and wrists are at rest, by the bone from there on. */
     private final Map<String, double[]> joints = new HashMap<>();
 
+    /** Reads one of Zomboid's own animations of its people. */
+    ZomboidMove zomboids(Path anims, String name) throws IOException {
+        try (var files = Files.list(anims)) {
+            return new ZomboidMove(files.filter(f -> f.getFileName().toString().equalsIgnoreCase(name + ".x")).findFirst().orElseThrow(() -> new IOException("Zomboid has no animation " + name)), skeleton);
+        }
+    }
+
     PlayerMoves(MonsterRig.Source source, Skeleton skeleton, HumanFit fit, Mesh body, double crown) {
         this.source = source;
         this.skeleton = skeleton;
@@ -455,13 +462,40 @@ final class PlayerMoves {
 
     /** Writes a move as one of Zomboid's animations. */
     void write(Path file, String name, Move move) throws IOException {
-        int frames = Math.max(2, (int) Math.round(move.length * RATE));
+        write(file, name, move.length, move::bones);
+    }
+
+    /**
+     * Writes one of Zomboid's own animations with something carried as the game has it: Zomboid's legs, and the game's upper
+     * half swaying as Zomboid's chest does.
+     */
+    void write(Path file, String name, ZomboidMove under, Move carried) throws IOException {
+        double[] upright = MonsterRig.inverse(moved(under.at("Bip01_Spine1", 0), new double[3]));
+        write(file, name, under.length, time -> {
+            var out = carried.bones(time % carried.length);
+            double[] sway = MonsterRig.times(moved(under.at("Bip01_Spine1", time), new double[3]), upright), hips = under.at("Bip01_Pelvis", time);
+            double[] about = place(out.get("Bip01_Spine")), waist = MonsterRig.apply(hips, WAIST), by = ModelExporter.sub(waist, MonsterRig.apply(sway, about));
+            out.replaceAll((bone, at) -> MonsterRig.times(moved(sway, by), at));
+            for (String bone : skeleton.parents.keySet()) {
+                if (LOWER_HALF.matcher(bone).find()) {
+                    out.put(bone, under.at(bone, time));
+                }
+            }
+            return out;
+        });
+    }
+
+    /** The bones from the waist down, and the one that says how far somebody's gone. */
+    private static final java.util.regex.Pattern LOWER_HALF = java.util.regex.Pattern.compile("^(Dummy01|Bip01|Bip01_Pelvis|Translation_Data|Bip01_[LR]_(Thigh|Calf|Foot|Toe0)|Bip01_Dress.*)$");
+
+    private void write(Path file, String name, double length, java.util.function.DoubleFunction<Map<String, double[]>> bones) throws IOException {
+        int frames = Math.max(2, (int) Math.round(length * RATE));
         var times = new ArrayList<Integer>();
         var moments = new ArrayList<Map<String, double[]>>();
         for (int i = 0; i <= frames; i++) {
-            double t = move.length * i / frames;
+            double t = length * i / frames;
             times.add((int) Math.round(t * SECOND));
-            moments.add(move.bones(Math.min(t, move.length - 1e-6)));
+            moments.add(bones.apply(Math.min(t, length - 1e-6)));
         }
         var text = new StringBuilder(skeleton.header).append('\n').append(MonsterRig.STAND_IN).append("AnimTicksPerSecond  {\n ").append(SECOND).append(";\n}\n\nAnimationSet ").append(name).append(" {\n");
         for (String bone : skeleton.parents.keySet()) {
@@ -495,7 +529,7 @@ final class PlayerMoves {
             return FINGERS.containsKey(bone) ? new double[][] {key[0], FINGERS.get(bone).clone(), key[2]} : key;
         }
         if (on == null) {
-            on = skeleton.frame("Dummy01");
+            on = parent == null ? new double[] {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0} : skeleton.frame("Dummy01");
         }
         return MonsterRig.key(MonsterRig.times(MonsterRig.inverse(on), at));
     }

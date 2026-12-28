@@ -51,7 +51,8 @@ local function player(who, amount)
 end
 
 LuaEventManager.AddEvent("OnGielinorHurt")
-Events.OnGielinorHurt.Add(function(who, much) if instanceof(who, "IsoPlayer") then player(who, much) else creature(who, much) end end)
+-- The game takes an animal for a kind of player.
+Events.OnGielinorHurt.Add(function(who, much) if instanceof(who, "IsoAnimal") then creature(who, much) else player(who, much) end end)
 
 -- The game says a zombie's about to be struck, but not what that takes off it, which shows in its health by the next tick.
 function GielinorSplats.watch(zombie)

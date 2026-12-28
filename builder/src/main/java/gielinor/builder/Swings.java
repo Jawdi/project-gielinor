@@ -114,9 +114,11 @@ final class Swings {
      * Writes the animations, their nodes, the bending models and the list of them all for the mod, and returns the models'
      * script. `weapons` are the items by their types.
      */
-    static String write(PlayerMoves moves, Map<String, ItemDefinition> weapons, ItemModels models, Path media) throws IOException {
+    static String write(PlayerMoves moves, Map<String, ItemDefinition> weapons, ItemModels models, Path zomboid, Path media) throws IOException {
         Path anims = Files.createDirectories(media.resolve("anims_X/Bob")), nodes = Files.createDirectories(media.resolve("AnimSets/player/melee"));
         Path carries = Files.createDirectories(media.resolve("AnimSets/player/maskingright"));
+        Path staggers = Files.createDirectories(media.resolve("AnimSets/player/hitreaction"));
+        ZomboidMove[] staggering = {moves.zomboids(zomboid.resolve("media/anims_X/Bob"), "Bob_HitReact_01"), moves.zomboids(zomboid.resolve("media/anims_X/Bob"), "Bob_HitReactBehind_01")};
         var kinds = new TreeMap<String, List<String>>();
         weapons.forEach((type, item) -> {
             if (of(item) != null) {
@@ -162,6 +164,15 @@ final class Swings {
                 }
             }
             count += block(moves, kind.name, first, anims, carries);
+            // Zomboid's people reel as if there were nothing in their hands.
+            for (int from = 0; ways != null && from < 2; from++) {
+                String name = "Gielinor_" + kind.name + "_Stagger" + (from == 0 ? "" : "Behind");
+                moves.write(anims.resolve(name + ".X"), name, staggering[from], moves.move(ways[0], first, true, PlayerMoves.Stance.IDLE));
+                Files.writeString(staggers.resolve(name + ".xml"), "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<animNode>\n\t<m_Name>" + name + "</m_Name>\n\t<m_ConditionPriority>10</m_ConditionPriority>\n\t<m_AnimName>"
+                    + name + "</m_AnimName>\n\t<m_Looped>false</m_Looped>\n\t<m_BlendTime>0.10</m_BlendTime>\n\t<m_BlendOutTime>0.20</m_BlendOutTime>\n\t<m_SyncTrackingEnabled>false</m_SyncTrackingEnabled>\n"
+                    + condition("FromBehind", "BOOL", Boolean.toString(from == 1)) + condition("GielinorSwing", "STRING", kind.name) + "</animNode>\n");
+                count++;
+            }
             for (String type : entry.getValue()) {
                 var held = models.held.get(type);
                 if (held == null || !held.get(0).bends()) {

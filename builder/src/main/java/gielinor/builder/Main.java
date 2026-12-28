@@ -424,7 +424,7 @@ public final class Main {
         HitSplats.write(icons.sprites(), media);
         var source = new MonsterRig.Source(store);
         SpellArt.write(store, source, itemModels.exporter(), media);
-        models.append(Swings.write(itemModels.moves(source), swung, itemModels, media));
+        models.append(Swings.write(itemModels.moves(source), swung, itemModels, zomboid.toPath(), media));
         models.append("}\n");
         Files.writeString(media.resolve("scripts/gielinor_models.txt"), models, StandardCharsets.UTF_8);
         Files.writeString(media.resolve("clothing/clothing.xml"), zombieOutfits(media), StandardCharsets.UTF_8);

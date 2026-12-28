@@ -135,20 +135,21 @@ local function stripZomboid(zombie)
     return changed
 end
 
+--- Puts what somebody holds in their hand: the real thing, the worse for wear. What only a boss leaves, only a boss has. The
+--- game uses its zombies again for others and leaves their hands as they were, so those who hold nothing are seen to as well.
+local function arm(zombie, look)
+    local item = look and look.hand and not GielinorMonsters.uniques[look.hand] and instanceItem(look.hand) or nil
+    if item then item:setCondition(math.max(1, math.floor(item:getConditionMax() * ZombRandFloat(0.1, 0.5))), false) end
+    if item or zombie:getPrimaryHandItem() then gielinorHold(zombie, item) end
+end
+
 --- Gives a zombie the looks of one of Gielinor's people, whole, in place of a body and clothes.
 local function makePerson(zombie, look)
     zombie:getItemVisuals():clear()
     local visual = zombie:getHumanVisual()
     GielinorBody.clearBody(visual)
     visual:addBodyVisualFromItemType(look.piece)
-    -- What they hold is the real thing, the worse for wear. What only a boss leaves, only a boss has.
-    if look.hand and not zombie:getPrimaryHandItem() and not GielinorMonsters.uniques[look.hand] then
-        local item = instanceItem(look.hand)
-        if item then
-            item:setCondition(math.max(1, math.floor(item:getConditionMax() * ZombRandFloat(0.1, 0.5))), false)
-            gielinorHold(zombie, item)
-        end
-    end
+    arm(zombie, look)
     zombie:resetModelNextFrame()
 end
 
@@ -167,8 +168,11 @@ local function onZombieUpdate(zombie)
         local person = gielinorPerson(zombie)
         if person then makePerson(zombie, GielinorPeopleLooks[person]) end
     elseif needs == 5 then
+        -- A save doesn't keep what's in a zombie's hand.
+        if not zombie:getPrimaryHandItem() then arm(zombie, GielinorPeopleLooks[gielinorPerson(zombie) or ""]) end
         if stripZomboid(zombie) then zombie:resetModelNextFrame() end
     elseif needs == 2 then
+        arm(zombie)
         makeGielinor(zombie)
     elseif needs == 3 then
         -- Wounds and underwear come off.

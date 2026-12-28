@@ -344,6 +344,38 @@ final class ModelExporter {
         }
     }
 
+    /**
+     * Lines a tool up as {@link #alignHeld} does a weapon, where nothing says how it's held: by the end with less to it, as
+     * most of a tool's shape is in its head, or by the other, as far from that end as its template is and as long as it.
+     */
+    static void alignTool(Mesh mesh, Mesh template, boolean byOtherEnd) {
+        double[] c = centroid(mesh.vertices);
+        double[] along = principalAxes(mesh.vertices, c)[0];
+        double lo = Double.MAX_VALUE;
+        double hi = -Double.MAX_VALUE;
+        for (double[] p : mesh.vertices) {
+            double t = dot(sub(p, c), along);
+            lo = Math.min(lo, t);
+            hi = Math.max(hi, t);
+        }
+        if (hi > -lo != byOtherEnd) {
+            along = scale(along, -1);
+            double t = lo;
+            lo = -hi;
+            hi = -t;
+        }
+        double bottom = Double.MAX_VALUE;
+        double top = -Double.MAX_VALUE;
+        for (double[] p : template.vertices) {
+            bottom = Math.min(bottom, p[1]);
+            top = Math.max(top, p[1]);
+        }
+        double grip = Math.max(0.05, Math.min(0.45, -bottom / (top - bottom)));
+        alignHeld(mesh, add(c, scale(along, lo + grip * (hi - lo))), template);
+        double size = (top - bottom) / (hi - lo);
+        mesh.vertices.replaceAll(p -> scale(p, size));
+    }
+
     static double[] centroid(List<double[]> points) {
         double[] c = new double[3];
         for (double[] p : points) {

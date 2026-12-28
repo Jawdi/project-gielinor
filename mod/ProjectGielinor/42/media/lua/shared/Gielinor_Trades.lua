@@ -306,7 +306,10 @@ end
 function T.why(character, job, thing)
     if T.resting(job, thing) then return job.own and "You've prayed here not long ago" or "There's nothing left here for now" end
     if not GielinorSkills.has(character, job.skill, job.level) then return "Needs " .. Perks[job.skill]:getName() .. " " .. GielinorSkills.needed(job.level) end
-    if job.tool and not T.tool(character, job) then return "Needs " .. T.toolName(job) end
+    if job.tool and not T.tool(character, job) then
+        local beyond = character:getInventory():containsEvalRecurse(function(item) return not item:isBroken() and TOOLS[job.tool].fits(item) end)
+        return beyond and "Needs more " .. Perks[job.skill]:getName() .. " to use that pickaxe" or "Needs " .. T.toolName(job)
+    end
     for _, need in ipairs(job.needs or {}) do
         if #T.having(character, need) < need[2] then return "Needs " .. need[2] .. " x " .. T.itemName(need[1][1]) end
     end

@@ -7,6 +7,7 @@ import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import net.runelite.cache.definitions.ItemDefinition;
 import net.runelite.cache.definitions.ModelDefinition;
 
@@ -321,9 +322,46 @@ final class ItemModels {
         return outward;
     }
 
-    /** A creature's mesh in its own colours. */
+    /** A creature's mesh in its own colours, without the shadow some have: Zomboid gives them one, and can't draw what's half there. */
     Mesh creature(int[] models, short[] recolorFind, short[] recolorReplace) throws IOException {
-        return merged(models, null, recolorFind, recolorReplace);
+        return withoutShadow(merged(models, null, recolorFind, recolorReplace));
+    }
+
+    /** How dark each part of a shadow's colour is at the most, of 255, and how far off the ground it lies, in game units. */
+    private static final int DARK = 40, LOW = 16;
+
+    /** Leaves out the see-through black faces that lie flat on the ground, as the original draws the shadow of what flies. */
+    static Mesh withoutShadow(Mesh mesh) {
+        var kept = new java.util.ArrayList<Integer>();
+        for (int f = 0; f < mesh.faces.size(); f++) {
+            int colour = mesh.colours.get(f);
+            boolean dark = (colour >> 16 & 255) < DARK && (colour >> 8 & 255) < DARK && (colour & 255) < DARK;
+            boolean low = java.util.Arrays.stream(mesh.faces.get(f)).allMatch(v -> Math.abs(mesh.vertices.get(v)[1]) <= LOW);
+            if (!dark || !low || mesh.alphas.get(f) == 0) {
+                kept.add(f);
+            }
+        }
+        if (kept.size() == mesh.faces.size()) {
+            return mesh;
+        }
+        var out = new Mesh();
+        var moved = new java.util.HashMap<Integer, Integer>();
+        for (int f : kept) {
+            int[] face = mesh.faces.get(f).clone();
+            for (int i = 0; i < 3; i++) {
+                int from = face[i];
+                face[i] = moved.computeIfAbsent(from, v -> {
+                    out.vertices.add(mesh.vertices.get(v));
+                    out.groups.add(mesh.groups.get(v));
+                    return out.vertices.size() - 1;
+                });
+            }
+            out.faces.add(face);
+            out.colours.add(mesh.colours.get(f));
+            out.sourceColours.add(mesh.sourceColours.get(f));
+            out.alphas.add(mesh.alphas.get(f));
+        }
+        return out;
     }
 
     /** How tall the body made of these identity kits stands, in game units. */
@@ -722,6 +760,7 @@ final class ItemModels {
             mesh.colours.addAll(part.colours);
             mesh.sourceColours.addAll(part.sourceColours);
             mesh.groups.addAll(part.groups);
+            mesh.alphas.addAll(part.alphas);
         }
         return mesh;
     }
@@ -941,6 +980,34 @@ final class ItemModels {
         }
         mesh.windFromGame(outward);
         ModelExporter.alignHeld(mesh, hand, template);
+        writeHeld(mesh, type, media);
+        return new ZomboidItems.Block("model " + type, files(type), model.children()).text(4);
+    }
+
+    /** Tools the original only has in pieces, which are held as Zomboid's are. */
+    static final Set<String> IN_PIECES = Set.of("FishingRod", "FlyFishingRod");
+    /** Tools whose handle has more to it than their other end. */
+    private static final Set<String> HANDLES_WITH_MORE = Set.of("Knife", "Spade", "Shears");
+
+    /**
+     * Writes a tool that's also a weapon as it's held, and returns its model block, or null if it can't be built. The original
+     * has nobody hold these, so it's its inventory model, as long as the Zomboid tool it's a copy of and gripped where that is.
+     */
+    String exportTool(ItemDefinition item, String type, String template, Path media) throws IOException {
+        ZomboidItems.Block copied = scripts.items().get(template);
+        String name = copied == null ? null : ItemConverter.templateModel(copied);
+        ZomboidItems.Block model = name == null ? null : scripts.models().get(name);
+        Mesh like = model == null ? null : templateMesh(model);
+        ModelDefinition definition = item.inventoryModel > 0 ? exporter.load(item.inventoryModel) : null;
+        if (like == null || like.vertices.isEmpty() || definition == null) {
+            return null;
+        }
+        Mesh mesh = exporter.mesh(definition, item);
+        if (mesh.faces.isEmpty()) {
+            return null;
+        }
+        mesh.windFromGame(outward);
+        ModelExporter.alignTool(mesh, like, HANDLES_WITH_MORE.contains(type));
         writeHeld(mesh, type, media);
         return new ZomboidItems.Block("model " + type, files(type), model.children()).text(4);
     }

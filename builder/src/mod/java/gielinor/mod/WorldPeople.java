@@ -192,25 +192,29 @@ public final class WorldPeople {
                     killed.rawset(home.key(), null);
                 }
                 IsoGridSquare square = room(home);
-                if (square == null) {
-                    continue;
+                if (square != null) {
+                    return come(home, square);
                 }
-                VirtualZombieManager.instance.choices.clear();
-                VirtualZombieManager.instance.choices.add(square);
-                IsoZombie zombie = VirtualZombieManager.instance.createRealZombieAlways(IsoDirections.getRandom(), false);
-                if (zombie == null) {
-                    return false;
-                }
-                zombie.setFemaleEtc(false);
-                zombie.dressInPersistentOutfit(OUTFIT);
-                zombie.dressInRandomOutfit = false;
-                double hitpoints = kind(home.person).rawget("hitpoints") instanceof Double d ? d : 0;
-                zombie.setHealth(zombie.getHealth() * Math.min(TOUGHEST, 1 + TOUGHER * (float) hitpoints));
-                living.put(home, new Living(zombie, zombie.getPersistentOutfitID(), System.currentTimeMillis()));
-                return true;
             }
         }
         return false;
+    }
+
+    /** Puts somebody on a square. False if the game has no zombie to be them. */
+    private static boolean come(Home home, IsoGridSquare square) {
+        VirtualZombieManager.instance.choices.clear();
+        VirtualZombieManager.instance.choices.add(square);
+        IsoZombie zombie = VirtualZombieManager.instance.createRealZombieAlways(IsoDirections.getRandom(), false);
+        if (zombie == null) {
+            return false;
+        }
+        zombie.setFemaleEtc(false);
+        zombie.dressInPersistentOutfit(OUTFIT);
+        zombie.dressInRandomOutfit = false;
+        double hitpoints = kind(home.person).rawget("hitpoints") instanceof Double d ? d : 0;
+        zombie.setHealth(zombie.getHealth() * Math.min(TOUGHEST, 1 + TOUGHER * (float) hitpoints));
+        living.put(home, new Living(zombie, zombie.getPersistentOutfitID(), System.currentTimeMillis()));
+        return true;
     }
 
     /** The nearest square to a home that's clear to stand on, a few squares off at the most. */

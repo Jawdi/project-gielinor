@@ -455,10 +455,9 @@ public final class LazySprites {
         if (sprite == null) {
             throw new Problem("The game didn't read all of " + file);
         }
-        // Movable objects and doors are worked out from the sprites round them, which the table can't do.
-        var type = sprite.getTileType();
-        if (sprite.properties.has("IsMoveAble") || sprite.properties.has("SpriteGridPos") || type == IsoObjectType.doorN || type == IsoObjectType.doorW) {
-            throw new Problem("Movable objects and doors can't be made on demand yet: type " + type + ", " + sprite.properties.getPropertyNames() + " in " + file);
+        // Movable objects are worked out from the sprites round them, which the table can't do. So would doors be, but for inNoOrder.
+        if (sprite.properties.has("IsMoveAble") || sprite.properties.has("SpriteGridPos")) {
+            throw new Problem("Movable objects can't be made on demand yet: " + sprite.properties.getPropertyNames() + " in " + file);
         }
         var shape = new Object[spriteFields.length + propertyFields.length + 1];
         int n = 0;

@@ -389,11 +389,22 @@ public final class Main {
                         props.put("DisplayCategory", "Material");
                     }
                 }
+                // The game draws whatever weapon is in a hand, and can't draw one without a model.
+                boolean tool = "base:weapon".equals(props.get("ItemType"));
+                if (tool && !ItemModels.IN_PIECES.contains(type)) {
+                    String held = itemModels.exportTool(b.item, type, ItemConverter.templateOf(b.item, b.role), media);
+                    if (held == null) {
+                        throw new IOException(b.item.name + " can't be drawn in a hand");
+                    }
+                    props.put("WeaponSprite", MODULE + "." + type);
+                    models.append('\n').append(held);
+                    modelCount++;
+                }
                 String ground = type + "_Ground";
                 String model = itemModels.exportGround(b.item, ground, media);
                 if (model != null) {
                     // Clothing is worn, not held, so it only needs its ground model.
-                    if (!worn) {
+                    if (!worn && !tool) {
                         props.put("StaticModel", MODULE + "." + ground);
                     }
                     props.put("WorldStaticModel", MODULE + "." + ground);

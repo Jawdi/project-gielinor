@@ -37,6 +37,7 @@ final class MonsterRig {
     private final Map<Integer, double[]> middles = new HashMap<>();
     /** The bone that moves each group: those that always move as one share the first of them. */
     private final Map<Integer, Integer> bones = new HashMap<>();
+    private final Map<Integer, Double> counts = new HashMap<>(), sizes = new HashMap<>();
 
     /** The game's animations, each read once however many creatures move by it. */
     static final class Source {
@@ -102,15 +103,18 @@ final class MonsterRig {
             groups.add(group);
             bones.put(group, group);
             middles.put(group, new double[] {sum[0] / sum[3], sum[1] / sum[3], sum[2] / sum[3]});
+            counts.put(group, sum[3]);
+            sizes.put(group, 0.0);
         });
+        // How far a part's points are from its middle, on average.
+        for (int i = 0; i < mesh.vertices.size(); i++) {
+            double[] v = mesh.vertices.get(i), middle = middles.get(mesh.groups.get(i));
+            sizes.merge(mesh.groups.get(i), Math.hypot(Math.hypot(v[0] - middle[0], v[1] - middle[1]), v[2] - middle[2]) / counts.get(mesh.groups.get(i)), Double::sum);
+        }
     }
 
     static String bone(int group) {
         return group < 0 ? "Bip01" : "Group" + group;
-    }
-
-    int bones() {
-        return new HashSet<>(bones.values()).size();
     }
 
     /** Gives groups that move the same way in all of a creature's animations one bone. */
@@ -130,6 +134,67 @@ final class MonsterRig {
         var first = new HashMap<String, Integer>();
         for (int group : groups) {
             bones.put(group, group < 0 ? group : first.computeIfAbsent(moves.get(group).toString(), k -> group));
+        }
+        if (own().size() > MOST) {
+            fit(sequences);
+        }
+    }
+
+    /** The most bones Zomboid's animations have room for, less the three every creature has besides its own (see writeMesh). */
+    private static final int MOST = 60 - 3;
+
+    /**
+     * Gives up bones until there's room for them: each time, the parts that would be least out of place if they moved with
+     * others do so from then on.
+     */
+    private void fit(List<SequenceDefinition> sequences) throws IOException {
+        List<Integer> all = groups.stream().filter(g -> g >= 0).toList();
+        // How far out each part would be, over all of the animations, if it went with each of the others.
+        var out = new HashMap<Integer, Map<Integer, Double>>();
+        for (int part : all) {
+            out.put(part, new HashMap<>());
+            for (int with : own()) {
+                out.get(part).put(with, 0.0);
+            }
+        }
+        for (var sequence : sequences) {
+            for (int id : sequence.frameIDs) {
+                var pose = pose(frame(id));
+                for (int part : all) {
+                    double[] middle = middles.get(part);
+                    double size = sizes.get(part);
+                    double[][] points = {middle, {middle[0] + size, middle[1], middle[2]}, {middle[0], middle[1] + size, middle[2]}, {middle[0], middle[1], middle[2] + size}};
+                    for (double[] point : points) {
+                        double[] should = apply(pose.get(part), point);
+                        for (var with : out.get(part).entrySet()) {
+                            double[] would = apply(pose.get(with.getKey()), point);
+                            double far = Math.pow(should[0] - would[0], 2) + Math.pow(should[1] - would[1], 2) + Math.pow(should[2] - would[2], 2);
+                            with.setValue(with.getValue() + far * counts.get(part));
+                        }
+                    }
+                }
+            }
+        }
+        while (own().size() > MOST) {
+            int goes = -1, with = -1;
+            double least = Double.MAX_VALUE;
+            for (int a : own()) {
+                for (int b : own()) {
+                    double worse = 0;
+                    for (int part : all) {
+                        if (a != b && bones.get(part) == a) {
+                            worse += out.get(part).get(b) - out.get(part).get(a);
+                        }
+                    }
+                    if (a != b && worse < least) {
+                        least = worse;
+                        goes = a;
+                        with = b;
+                    }
+                }
+            }
+            int from = goes, to = with;
+            bones.replaceAll((part, bone) -> bone == from ? to : bone);
         }
     }
 

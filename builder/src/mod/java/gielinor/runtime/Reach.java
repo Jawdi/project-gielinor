@@ -33,6 +33,8 @@ public final class Reach {
     private static final float HIGH = 0.8F;
     /** How squarely a part has to be faced to be struck: 1 is straight at it. Weapons ask for .6 to .8. */
     private static final float FACED = 0.8F;
+    /** How far from the middle of a part its side is, for each square of the creature's own size. */
+    private static final float THICK = 0.6F;
     /** How much further off than a weapon's least range a creature is at the least, in squares. */
     private static final float SPARE = 0.02F;
     private static final Map<SkinningData, int[]> bones = Collections.synchronizedMap(new WeakHashMap<>());
@@ -62,8 +64,19 @@ public final class Reach {
                 found.set(part.x, part.y, part.z, Math.max(found.w, faced));
             }
         }
+        towards(animal.adef.collisionSize * THICK, striker, found);
         if (striker.getPrimaryHandItem() instanceof HandWeapon weapon) {
             atLeast(weapon.getMinRange() + SPARE, striker, found);
+        }
+    }
+
+    /** What's found is the middle of a part, and a blow lands on its near side: on a boss's leg that's half a square sooner. */
+    private static void towards(float by, IsoGameCharacter striker, Vector4f found) {
+        float x = striker.getX() - found.x, y = striker.getY() - found.y, away = (float) Math.hypot(x, y);
+        if (away > 0.01F) {
+            float part = Math.min(by, away) / away;
+            found.x += x * part;
+            found.y += y * part;
         }
     }
 

@@ -81,10 +81,21 @@ function OriginalGeometryUseWay:new(character, box)
     return o
 end
 
+-- Gates that aren't doors of the game's: opened and shut from either side.
+OriginalGeometryUseGate = OriginalGeometryUseWay:derive("OriginalGeometryUseGate")
+function OriginalGeometryUseGate:perform()
+    ISBaseTimedAction.perform(self)
+    if gielinorUseGate(self.box.x, self.box.y, self.box.z, self.box.source) then
+        self.character:playSound(self.box.open and "MetalGateClose" or "MetalGateOpen")
+    else
+        self.character:setHaloNote("Something's in the way")
+    end
+end
+
 function API.use(character, box)
     local start = OriginalGeometryStairs.approach(character, box)
     if start and luautils.walk(character, start, true) then
-        ISTimedActionQueue.add(OriginalGeometryUseWay:new(character, box))
+        ISTimedActionQueue.add((box.source and OriginalGeometryUseGate or OriginalGeometryUseWay):new(character, box))
     else
         character:setHaloNote("Cannot reach it")
     end
@@ -108,9 +119,10 @@ function API.menu(player, context, worldobjects, test)
         for _, object in ipairs(worldobjects) do
             local ways = gielinorWays(object, z, reach)
             for i = 0, ways:size() - 1 do any = offer(ways:get(i), ways:get(i).action) or any end
-            if ways:size() == 0 then
-                local doors = gielinorDoorways(object, z, reach, character)
-                for i = 0, doors:size() - 1 do any = offer(doors:get(i), doors:get(i).action) or any end
+            local gates = ways:size() == 0 and gielinorGates(object, z, reach)
+            for i = 0, gates and gates:size() - 1 or -1 do
+                local gate = gates:get(i)
+                any = offer(gate, (gate.open and "Close " or "Open ") .. gate.name:lower():gsub("^locked ", "")) or any
             end
         end
         if any then break end

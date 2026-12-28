@@ -57,8 +57,9 @@ end
 Events.OnFillWorldObjectContextMenu.Add(function(player, context, worldobjects, test)
     local playerObj = getSpecificPlayer(player)
     if not playerObj or playerObj:getVehicle() then return end
-    for _, object in ipairs(worldobjects) do
-        local things = gielinorThings(object, math.floor(playerObj:getZ()), 0)
+    -- What was clicked, or else what's beside it: a teller's window and its frame aren't part of the booth under them.
+    for reach = 0, 2 do for _, object in ipairs(worldobjects) do
+        local things = gielinorThings(object, math.floor(playerObj:getZ()), reach)
         for i = 0, things:size() - 1 do
             local thing = things:get(i)
             if isBank(thing) then
@@ -67,7 +68,7 @@ Events.OnFillWorldObjectContextMenu.Add(function(player, context, worldobjects, 
                 return
             end
         end
-    end
+    end end
 end)
 
 -- Project Gielinor. Copyright 2026 Project Gielinor contributors. All rights reserved.

@@ -69,6 +69,7 @@ public final class WorldPursuit {
     /** Moves the chases on. Called several times a second. */
     @LuaMethod(name = "gielinorPursuit", global = true)
     public static int update() {
+        WorldGates.update();
         if (chases.isEmpty()) {
             return 0;
         }

@@ -3,7 +3,6 @@ package gielinor.mod;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.regex.Pattern;
 import se.krka.kahlua.integration.annotations.LuaMethod;
 import se.krka.kahlua.vm.KahluaTable;
 import zombie.Lua.LuaManager;
@@ -11,7 +10,7 @@ import zombie.characters.IsoGameCharacter;
 import zombie.iso.IsoGridSquare;
 import zombie.iso.IsoObject;
 import zombie.iso.IsoWorld;
-import zombie.iso.objects.IsoDoor;
+import zombie.iso.SpriteDetails.IsoFlagType;
 
 /** Getting from one part of the world to another: ladders, trapdoors, cave mouths, and obstacles people climb over. */
 public final class WorldTravel {
@@ -22,8 +21,14 @@ public final class WorldTravel {
         return IsoWorld.instance.currentCell.getGridSquare(x, y, z);
     }
 
-    private static boolean standable(IsoGridSquare square) {
+    static boolean standable(IsoGridSquare square) {
         return square != null && square.TreatAsSolidFloor() && square.isFree(false);
+    }
+
+    /** Whether a piece fills its square. */
+    static boolean solid(IsoObject piece) {
+        var properties = WorldScripts.properties(piece);
+        return properties != null && (properties.has(IsoFlagType.solid) || properties.has(IsoFlagType.solidtrans));
     }
 
     static KahluaTable table(Object... pairs) {
@@ -35,7 +40,7 @@ public final class WorldTravel {
     }
 
     /** The rows a click on one of the world's pieces is about: those of the source object it was cut from, or else those within reach of its square. */
-    private static <T extends WorldTables.Placed> List<T> clicked(WorldTables.Places<T> places, IsoObject piece, int z, int reach) {
+    static <T extends WorldTables.Placed> List<T> clicked(WorldTables.Places<T> places, IsoObject piece, int z, int reach) {
         var at = piece == null ? null : piece.getSquare();
         if (at == null) {
             return List.of();
@@ -64,49 +69,6 @@ public final class WorldTravel {
             found.add(row);
         }
         return found;
-    }
-
-    /** What's a door by its name, though it stands on its own with no wall for one of the game's to hang in. */
-    private static final Pattern DOOR = Pattern.compile("(?i).*\\b(doors?|doorway|gates?|gateway|portcullis)\\b.*"), TRAPDOOR = Pattern.compile("(?i).*trap ?door.*");
-    /** The thickest of those, in squares, and how far past one its other side can be. */
-    private static final int THICK = 8, BEYOND = 3;
-
-    /**
-     * The doors a click on a piece is about that don't open here, as ways past themselves: those on their own in the
-     * open or in the mouth of a cave, with somewhere to stand on both sides.
-     */
-    @LuaMethod(name = "gielinorDoorways", global = true)
-    public static ArrayList<KahluaTable> doorways(IsoObject piece, int z, int reach, IsoGameCharacter character) {
-        var found = new ArrayList<KahluaTable>();
-        for (var thing : clicked(WorldTables.get().things, piece, z, reach)) {
-            if (!DOOR.matcher(thing.name()).matches() || TRAPDOOR.matcher(thing.name()).matches() || Math.min(thing.width(), thing.depth()) > THICK || opens(thing)) {
-                continue;
-            }
-            var other = across(thing.x(), thing.y(), thing.width(), thing.depth(), z, character.getX(), character.getY());
-            if (other != null && other.getZ() == z && past(thing, other) <= BEYOND) {
-                found.add(table("x", thing.x(), "y", thing.y(), "width", thing.width(), "depth", thing.depth(), "z", z, "action", "Go through"));
-            }
-        }
-        return found;
-    }
-
-    /** Whether there's one of the game's own doors at a thing's place or its edge. */
-    private static boolean opens(WorldTables.Thing thing) {
-        for (int x = thing.x() - 1; x <= thing.x() + thing.width(); x++) {
-            for (int y = thing.y() - 1; y <= thing.y() + thing.depth(); y++) {
-                var square = square(x, y, thing.z());
-                for (int i = 0; square != null && i < square.getObjects().size(); i++) {
-                    if (square.getObjects().get(i) instanceof IsoDoor) {
-                        return true;
-                    }
-                }
-            }
-        }
-        return false;
-    }
-
-    private static int past(WorldTables.Thing thing, IsoGridSquare square) {
-        return Math.max(Math.max(thing.x() - square.getX(), square.getX() - (thing.x() + thing.width() - 1)), Math.max(thing.y() - square.getY(), square.getY() - (thing.y() + thing.depth() - 1)));
     }
 
     /** The objects a click on a piece is about, as for ways: tables of x, y, width, depth, z, type, turn, source, name and actions. */

@@ -88,12 +88,27 @@ public final class Monster extends IsoAnimal {
     private static final BodyPartType[] ARMOURED = {BodyPartType.Torso_Upper, BodyPartType.Torso_Lower, BodyPartType.Head, BodyPartType.UpperLeg_L, BodyPartType.UpperArm_L};
     private static final float SHOWN = 120;
 
+    /** The most a blow gains by being struck at arm's length, which is as far as one gets with anything of the game's own. */
+    private static final float ARMS_LENGTH = 2;
+
+    /** The game has a blow do more the further off the middle of what's struck is, which is a long way with a dragon's claw. */
+    @Override
+    public float Hit(HandWeapon weapon, IsoGameCharacter wielder, float damage, boolean ignored, float distance, boolean remote) {
+        return super.Hit(weapon, wielder, damage, ignored, weapon != null && !weapon.isRanged() ? Math.min(distance, ARMS_LENGTH) : distance, remote);
+    }
+
+    /** The most of a boss's health one blow takes, however lucky. */
+    private static final float OF_A_BOSS = 0.09F;
+
     /** The game takes three quarters off what weapons do to animals, as it does for people. These take as much as a zombie does. */
     @Override
     public void hitConsequences(HandWeapon weapon, IsoGameCharacter wielder, boolean ignored, float damage, boolean remote) {
         if (weapon != null) {
             CombatConfig config = CombatManager.getInstance().getCombatConfig();
             damage *= config.get(CombatConfigKey.NON_PLAYER_RECEIVED_DAMAGE_MULTIPLIER) / config.get(CombatConfigKey.PLAYER_RECEIVED_DAMAGE_MULTIPLIER);
+        }
+        if (kind.boss()) {
+            damage = Math.min(damage, OF_A_BOSS / getData().getHealthLoss(1F));
         }
         super.hitConsequences(weapon, wielder, ignored, damage, remote);
     }

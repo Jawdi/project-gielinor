@@ -9,6 +9,7 @@ import gielinor.runtime.Halves;
 import gielinor.runtime.LazySpriteAgent;
 import gielinor.runtime.PageAgent;
 import gielinor.runtime.Problem;
+import gielinor.runtime.Reach;
 import gielinor.runtime.UndergroundAgent;
 import zombie.ZomboidFileSystem;
 import zombie.network.GameServer;
@@ -37,6 +38,7 @@ final class WorldRuntime {
             DepthStreamAgent.install(store, instrumentation);
             LazySpriteAgent.install(instrumentation);
             CreatureBones.install(instrumentation);
+            Reach.install(instrumentation);
             Halves.install(instrumentation);
             if (!GameServer.server) {
                 PageAgent.install(pack.resolve("common/media/gielinor-pages/pages.tsv"), instrumentation);

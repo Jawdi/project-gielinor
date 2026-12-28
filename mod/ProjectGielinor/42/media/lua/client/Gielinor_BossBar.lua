@@ -42,6 +42,8 @@ function Bar:render()
         local left, top, wide = getPlayerScreenLeft(i), getPlayerScreenTop(i), getPlayerScreenWidth(i)
         local width, seen = math.min(WIDTH, wide - 40), bar.seen
         local x, y = left + (wide - width) / 2, top + TOP
+        -- Its name shows on snow too.
+        self:drawTextCentre(bar.name, left + wide / 2 + 1, y - getTextManager():getFontHeight(UIFont.Medium) - 1, 0, 0, 0, seen, UIFont.Medium)
         self:drawTextCentre(bar.name, left + wide / 2, y - getTextManager():getFontHeight(UIFont.Medium) - 2, 1, 0.85, 0.35, seen, UIFont.Medium)
         self:drawRect(x - 2, y - 2, width + 4, HEIGHT + 4, 0.8 * seen, 0, 0, 0)
         self:drawRect(x, y, width * bar.trail, HEIGHT, 0.9 * seen, 0.9, 0.75, 0.3)

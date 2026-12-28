@@ -3,6 +3,7 @@ package gielinor.mod;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import zombie.Lua.LuaEventManager;
 import zombie.characters.BodyDamage.BodyPart;
 import zombie.characters.BodyDamage.BodyPartType;
@@ -108,7 +109,7 @@ final class BossMoves {
     private void hit(IsoPlayer player) {
         BodyPart part = anywhere(player);
         monster.hurt(player, FELT, false);
-        if (fall.tremor) {
+        if (fall.tremor && onTheirFeet(player)) {
             player.setForceSprint(false);
             player.setBumpType("left");
             player.setVariable("BumpDone", false);
@@ -119,6 +120,14 @@ final class BossMoves {
         } else if (fall.look.equals("venom")) {
             player.getStats().add(CharacterStat.POISON, VENOM_POISON);
         }
+    }
+
+    /** What somebody can be doing when they're thrown down: what the game's own actiongroups/player lead to a fall from. */
+    private static final Set<String> ON_THEIR_FEET = Set.of("idle", "movement", "run", "sprint", "strafe", "aim", "melee", "shove", "shoveaim", "stomp");
+
+    /** Whether somebody can be thrown down. The game never finishes getting up somebody who's thrown down again before they have. */
+    private static boolean onTheirFeet(IsoPlayer player) {
+        return ON_THEIR_FEET.contains(player.getActionStateName()) && !player.isBumped() && !player.isBumpFall();
     }
 
     private static BodyPart anywhere(IsoPlayer player) {

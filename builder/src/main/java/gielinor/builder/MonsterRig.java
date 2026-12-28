@@ -232,7 +232,7 @@ final class MonsterRig {
         return new double[] {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
     }
 
-    private static double[] times(double[] a, double[] b) {
+    static double[] times(double[] a, double[] b) {
         var out = new double[12];
         for (int r = 0; r < 3; r++) {
             for (int c = 0; c < 4; c++) {
@@ -242,8 +242,36 @@ final class MonsterRig {
         return out;
     }
 
-    private static double[] apply(double[] m, double[] v) {
+    static double[] apply(double[] m, double[] v) {
         return new double[] {m[0] * v[0] + m[1] * v[1] + m[2] * v[2] + m[3], m[4] * v[0] + m[5] * v[1] + m[6] * v[2] + m[7], m[8] * v[0] + m[9] * v[1] + m[10] * v[2] + m[11]};
+    }
+
+    /** What undoes a transform. */
+    static double[] inverse(double[] m) {
+        double a = m[5] * m[10] - m[6] * m[9], b = m[6] * m[8] - m[4] * m[10], c = m[4] * m[9] - m[5] * m[8], size = m[0] * a + m[1] * b + m[2] * c;
+        double[] out = {a / size, (m[2] * m[9] - m[1] * m[10]) / size, (m[1] * m[6] - m[2] * m[5]) / size, 0, b / size, (m[0] * m[10] - m[2] * m[8]) / size, (m[2] * m[4] - m[0] * m[6]) / size, 0,
+            c / size, (m[1] * m[8] - m[0] * m[9]) / size, (m[0] * m[5] - m[1] * m[4]) / size, 0};
+        double[] at = apply(out, new double[] {m[3], m[7], m[11]});
+        for (int k = 0; k < 3; k++) {
+            out[k * 4 + 3] = -at[k];
+        }
+        return out;
+    }
+
+    /** A transform that turns and moves as this one does and leaves sizes alone. */
+    static double[] unstretched(double[] m) {
+        var out = m.clone();
+        double[] x = {m[0], m[4], m[8]}, y = {m[1], m[5], m[9]};
+        x = ModelExporter.scale(x, 1 / Math.sqrt(ModelExporter.dot(x, x)));
+        y = ModelExporter.sub(y, ModelExporter.scale(x, ModelExporter.dot(x, y)));
+        y = ModelExporter.scale(y, 1 / Math.sqrt(ModelExporter.dot(y, y)));
+        double[] z = ModelExporter.cross(x, y);
+        for (int k = 0; k < 3; k++) {
+            out[k * 4] = x[k];
+            out[k * 4 + 1] = y[k];
+            out[k * 4 + 2] = z[k];
+        }
+        return out;
     }
 
     private static double[] about(double[] pivot, double[] turn) {
@@ -274,7 +302,7 @@ final class MonsterRig {
     }
 
     /** Every group's transform in one frame. */
-    private Map<Integer, double[]> pose(FrameDefinition frame) {
+    Map<Integer, double[]> pose(FrameDefinition frame) {
         var pose = new HashMap<Integer, double[]>();
         groups.forEach(g -> pose.put(g, identity()));
         var map = frame.framemap;
@@ -342,7 +370,7 @@ final class MonsterRig {
     /** The bone whose movement in an animation is how far it takes a creature: Zomboid's name for it. */
     private static final String STRIDE = "Translation_Data";
     /** The game's importer takes only files with something to draw in them, on some bone. This is never drawn. */
-    private static final String STAND_IN = """
+    static final String STAND_IN = """
         Frame StandIn {
          FrameTransformMatrix {
           1.000000,0.000000,0.000000,0.000000,0.000000,1.000000,0.000000,0.000000,0.000000,0.000000,1.000000,0.000000,0.000000,0.000000,0.000000,1.000000;;
@@ -505,8 +533,14 @@ final class MonsterRig {
     /** Scale, turn (w, x, y, z as the files have them) and place of a bone, from its group's transform. */
     private double[][] key(double[] m, double[] middle) {
         // In y-up space: the transform with y turned over on both sides.
-        double[][] r = {{m[0], -m[1], m[2]}, {-m[4], m[5], -m[6]}, {m[8], -m[9], m[10]}};
         double[] at = out(apply(m, middle));
+        return key(new double[] {m[0], -m[1], m[2], at[0], -m[4], m[5], -m[6], at[1], m[8], -m[9], m[10], at[2]});
+    }
+
+    /** Scale, turn (w, x, y, z as the files have them) and place of a transform. */
+    static double[][] key(double[] m) {
+        double[][] r = {{m[0], m[1], m[2]}, {m[4], m[5], m[6]}, {m[8], m[9], m[10]}};
+        double[] at = {m[3], m[7], m[11]};
         var scale = new double[3];
         for (int c = 0; c < 3; c++) {
             scale[c] = Math.sqrt(r[0][c] * r[0][c] + r[1][c] * r[1][c] + r[2][c] * r[2][c]);
@@ -533,7 +567,7 @@ final class MonsterRig {
     }
 
     /** A bone's movement, leaving out moments that lie on the way between those beside them. */
-    private static void track(StringBuilder text, String bone, List<Integer> times, List<double[][]> keys) {
+    static void track(StringBuilder text, String bone, List<Integer> times, List<double[][]> keys) {
         text.append(" Animation {\n  { ").append(bone).append(" }\n");
         String[] kinds = {"1", "0", "2"};
         for (int kind = 0; kind < 3; kind++) {

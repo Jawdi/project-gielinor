@@ -259,7 +259,7 @@ final class ModelExporter {
         return textured ? type != 2 : type < 2;
     }
 
-    private Mesh rawMesh(ModelDefinition model, ItemDefinition item, int seeThroughFrom) {
+    Mesh rawMesh(ModelDefinition model, ItemDefinition item, int seeThroughFrom) {
         if (item != null) {
             if (item.colorFind != null) {
                 for (int i = 0; i < item.colorFind.length; i++) {
@@ -341,6 +341,64 @@ final class ModelExporter {
             double b = dot(d, e2);
             double g = dot(d, e3);
             mesh.vertices.set(i, add(add(scale(f1, a), scale(f2, b)), scale(f3, g)));
+        }
+    }
+
+    /**
+     * How something held is lined up for Zomboid: the ways the game has it (y up) that become others, and the point that
+     * becomes the origin (in metres). The game's people stand with what they hold pointing ahead of them, its top up, and so
+     * do Zomboid's, whose right hand has things' +y ahead and +z up, and the left +y ahead and +z out to the side.
+     */
+    record Lie(double[][] from, double[][] to, double[] place) {
+        static Lie inHand(boolean right, double[] grip) {
+            double[] ahead = {0, 0, -1}, second = right ? new double[] {0, 1, 0} : new double[] {1, 0, 0};
+            return new Lie(new double[][] {ahead, second, cross(ahead, second)}, new double[][] {{0, 1, 0}, {0, 0, 1}, {1, 0, 0}}, grip);
+        }
+
+        /** The same, gripped at the point along the handle that's nearest the hand. Both are in the game's units. */
+        static Lie inHand(boolean right, List<double[]> handle, double[] hand) {
+            double[] c = centroid(handle), along = principalAxes(handle, c)[0];
+            double low = Double.MAX_VALUE, high = -Double.MAX_VALUE;
+            for (double[] p : handle) {
+                double t = dot(sub(p, c), along);
+                low = Math.min(low, t);
+                high = Math.max(high, t);
+            }
+            double[] at = add(c, scale(along, Math.max(low, Math.min(high, dot(sub(hand, c), along)))));
+            return inHand(right, new double[] {at[0] * SCALE, -at[1] * SCALE, at[2] * SCALE});
+        }
+
+        /** That point in the game's units. */
+        double[] origin() {
+            return new double[] {place[0] / SCALE, -place[1] / SCALE, place[2] / SCALE};
+        }
+
+        /** Which way it points from the hand, in the game's units. */
+        double[] along() {
+            return new double[] {from[0][0], -from[0][1], from[0][2]};
+        }
+
+        /** Where a point of the model, in the game's units, lies. */
+        double[] of(double[] v) {
+            double[] d = sub(new double[] {v[0] * SCALE, -v[1] * SCALE, v[2] * SCALE}, place);
+            double[] out = new double[3];
+            for (int k = 0; k < 3; k++) {
+                out = add(out, scale(to[k], dot(d, from[k])));
+            }
+            return out;
+        }
+
+        /** The turn back to how the game has it, y up: three rows, and no move. */
+        double[] back() {
+            double[] out = new double[12];
+            for (int r = 0; r < 3; r++) {
+                for (int c = 0; c < 3; c++) {
+                    for (int k = 0; k < 3; k++) {
+                        out[r * 4 + c] += from[k][r] * to[k][c];
+                    }
+                }
+            }
+            return out;
         }
     }
 

@@ -3,19 +3,25 @@
 require "Gielinor_Spells"
 require "TimedActions/ISReloadWeaponAction"
 require "ISUI/ISUIElement"
+pcall(require, "Gielinor_SpellArt")
 
 GielinorMagic = {}
 local API = GielinorMagic
 
 -- How far spells reach and how fast they fly, in squares, and how long until the next can be cast, in milliseconds.
 local REACH, SPEED, PAUSE = 13, 15, 1500
--- How long into the swing a spell leaves the staff, and how long its flash lasts.
+-- How long into it a creature's shot leaves it, and how long a flash lasts.
 local WINDUP, FLASH = 280, 260
 -- How wide a square of the ground is drawn, in pixels.
 local SQUARE = 128
 local COLOURS = {air = {0.85, 0.95, 1}, water = {0.25, 0.5, 1}, earth = {0.45, 0.7, 0.25}, fire = {1, 0.45, 0.1}, undead = {1, 1, 0.6}, root = {0.3, 0.9, 0.4}, magic = {0.75, 0.35, 1}, arrow = {0.95, 0.9, 0.75}, breath = {1, 0.4, 0.05}, venom = {0.4, 0.85, 0.1}, travel = {0.6, 0.4, 1}, gold = {1, 0.8, 0.2}}
 local LANDS = {air = "BaseballBatHit", water = "GetWaterFromLake", earth = "StoneHit", fire = "FireCrackerSingleExplode", undead = "FireCrackerSingleExplode", root = "BreakObject"}
 local flying, flashes, marks, ready = {}, {}, {}, {}
+-- Pixels to one of the original's units, and how high in those units a spell gathers, leaves and lands, as the original has them.
+local UNIT, GATHERS, LEAVES, ARRIVES = 0.69, 92, 172, 124
+local RISE = math.cos(math.rad(30))
+-- What's gathering at casters and bursting where spells landed.
+local seen, textures = {}, {}
 
 function API.chosen(character)
     local id = character:getModData().GielinorSpell
@@ -24,12 +30,43 @@ end
 
 function API.choose(character, does) character:getModData().GielinorSpell = does and does.id or nil end
 
+-- The original's pictures of a spell or of what a creature lets fly: at the caster, in flight and landing.
+local function artOf(name)
+    local spells = GielinorSpellArt and GielinorSpellArt.spells
+    return spells and (spells[name] or spells[name .. " blast"]) or {0, 0, 0}
+end
+
+local function textureOf(id)
+    textures[id] = textures[id] or getTexture("media/textures/Gielinor_Spells/" .. id .. ".png")
+    return textures[id]
+end
+
+-- The game reads a picture once it's asked for, so the chosen spell's are asked for before it's cast.
+Events.OnPlayerUpdate.Add(function(character)
+    local does = API.chosen(character)
+    if does and does ~= API.fetched then
+        API.fetched = does
+        for _, id in ipairs(artOf(does.id)) do if id > 0 then textureOf(id) end end
+    end
+end)
+
 -- A light where a spell leaves or lands.
 function API.flash(x, y, z, colour, size)
     local c = COLOURS[colour]
     local light = IsoLightSource.new(math.floor(x), math.floor(y), math.floor(z), c[1], c[2], c[3], size or 5)
     getCell():addLamppost(light)
     flashes[#flashes + 1] = {light = light, x = x, y = y, z = z, colour = c, ends = getTimestampMs() + FLASH}
+end
+
+-- Which of sixteen ways somebody faces across the world, as the pictures have them.
+local function facing(dx, dy) return math.floor(((math.atan2(dx, -dy) + math.pi) / (2 * math.pi) * 16 + 0.5) % 16) end
+
+-- Shows one of a spell's pictures once through, at somebody.
+local function show(id, who, way, height, length)
+    local art = id > 0 and GielinorSpellArt.art[id]
+    if art then
+        seen[#seen + 1] = {id = id, who = who, way = way, height = height, begins = getTimestampMs(), length = length or art[7] * 1000}
+    end
 end
 
 -- Where a character points: at the mouse, or straight ahead with a controller.
@@ -43,10 +80,16 @@ local function pointed(character)
     return screenToIsoX(player, getMouseX(), getMouseY(), z), screenToIsoY(player, getMouseX(), getMouseY(), z)
 end
 
--- Casts the chosen spell with a swing of the staff. Says why not if it can't be.
+-- Which of the original's ways of casting a spell has.
+local function gesture(does)
+    if does.root then return "bind" end
+    return does.id:find("wave") and "wave" or does.id:find("surge") and "surge" or "strike"
+end
+
+-- Casts the chosen spell. True if it's cast, false if it can't be, and nil if the last one's barely gone.
 function API.strike(character, does)
     local now, player = getTimestampMs(), character:getPlayerNum()
-    if (ready[player] or 0) > now then return false end
+    if (ready[player] or 0) > now then return nil end
     local x, y = pointed(character)
     local target = gielinorAim(character, x, y, REACH)
     if not target then return false end
@@ -59,14 +102,18 @@ function API.strike(character, does)
     end
     if not GielinorSpells.spend(character, does) then return false end
     ready[player] = now + PAUSE
-    flying[#flying + 1] = {caster = character, target = target, does = does, leaves = now + WINDUP, colour = COLOURS[does.element or "root"], trail = {}}
+    local cast, art = GielinorSwings.casts[gesture(does)], artOf(does.id)
+    flying[#flying + 1] = {caster = character, target = target, does = does, leaves = now + cast.leaves, colour = COLOURS[does.element or "root"], art = art, trail = {}}
+    character:faceThisObject(target)
+    show(art[1], character, facing(target:getX() - character:getX(), target:getY() - character:getY()), GATHERS, cast.length)
+    character:setVariable("GielinorCasting", gesture(does))
     return true
 end
 
 -- Something a creature lets fly, only to be seen: the creature's own blow does the harm.
 function API.show(from, target, kind)
     local size = kind == "arrow" and 0.45 or kind == "breath" and 2.2 or 1
-    flying[#flying + 1] = {caster = from, target = target, shown = kind, size = size, leaves = getTimestampMs() + WINDUP, colour = COLOURS[kind], trail = {}}
+    flying[#flying + 1] = {caster = from, target = target, shown = kind, size = size, leaves = getTimestampMs() + WINDUP, colour = COLOURS[kind], art = artOf(kind), trail = {}}
 end
 
 -- Where something a boss brings down is about to fall, for whoever's there to get out of.
@@ -76,6 +123,7 @@ function API.mark(x, y, z, reach, seconds, kind)
 end
 
 local function land(bolt)
+    show(bolt.art[3], bolt.target, 0, ARRIVES)
     if bolt.shown then
         if bolt.shown ~= "arrow" then API.flash(bolt.target:getX(), bolt.target:getY(), bolt.target:getZ(), bolt.shown) end
         return
@@ -91,6 +139,22 @@ local function land(bolt)
     end
 end
 
+-- What flies lights the ground it passes over: a lamp that goes along with it, a square at a time.
+local GLOWS = 5
+local function carryLight(bolt, on)
+    if bolt.shown == "arrow" then return end
+    local x, y = math.floor(bolt.x), math.floor(bolt.y)
+    if bolt.light and (not on or bolt.light:getX() ~= x or bolt.light:getY() ~= y) then
+        getCell():removeLamppost(bolt.light)
+        bolt.light = nil
+    end
+    if on and not bolt.light then
+        local c = bolt.colour
+        bolt.light = IsoLightSource.new(x, y, math.floor(bolt.z), c[1], c[2], c[3], GLOWS)
+        getCell():addLamppost(bolt.light)
+    end
+end
+
 local last = 0
 local function fly()
     local now = getTimestampMs()
@@ -101,6 +165,9 @@ local function fly()
             getCell():removeLamppost(flashes[i].light)
             table.remove(flashes, i)
         end
+    end
+    for i = #seen, 1, -1 do
+        if now >= seen[i].begins + seen[i].length then table.remove(seen, i) end
     end
     if isGamePaused() then
         for _, mark in ipairs(marks) do mark.falls = mark.falls + passed end
@@ -129,9 +196,13 @@ local function fly()
             bolt.trail[9] = nil
             if far <= step or far > REACH * 3 then
                 table.remove(flying, i)
+                carryLight(bolt, false)
                 if far <= step then land(bolt) end
             else
                 bolt.x, bolt.y = bolt.x + dx / far * step, bolt.y + dy / far * step
+                bolt.way, bolt.whole, bolt.flown = facing(dx, dy), bolt.whole or far, (bolt.flown or 0) + passed
+                bolt.height = ARRIVES + (LEAVES - ARRIVES) * far / bolt.whole
+                carryLight(bolt, true)
             end
         end
     end
@@ -155,17 +226,37 @@ local function patch(self, mark)
     across = across * done
     self:drawTextureScaled(API.glow, x - across / 2, y - across / 4, across, across / 2, 0.8, 1, 1, 0.9)
 end
+-- One of the pictures, over a place on the ground, part of the way through it.
+local function picture(self, id, x, y, z, height, way, part)
+    local art = GielinorSpellArt.art[id]
+    local texture = textureOf(id)
+    if not texture:isReady() then return end
+    local wide, high, frames, ways, row = art[1], art[2], art[5], art[6], art[8]
+    local cell = math.floor(way * ways / 16 + 0.5) % ways * frames + math.min(frames - 1, math.floor(part * frames))
+    local unit = UNIT / getCore():getZoom(0)
+    local scale = unit / art[9]
+    self.javaObject:DrawSubTextureRGBA(texture, cell % row * wide, math.floor(cell / row) * high, wide, high, isoToScreenX(0, x, y, z) - art[3] * scale,
+        isoToScreenY(0, x, y, z) - height * RISE * unit - art[4] * scale, wide * scale, high * scale, 1, 1, 1, 1)
+end
+
 function Glow:render()
+    local now = getTimestampMs()
     for _, mark in ipairs(marks) do patch(self, mark) end
+    for _, one in ipairs(seen) do
+        picture(self, one.id, one.who:getX(), one.who:getY(), one.who:getZ(), one.height, one.way, math.min(0.999, (now - one.begins) / one.length))
+    end
     for _, bolt in ipairs(flying) do
-        if bolt.x then
+        if bolt.way then
             local size = bolt.size or 1
-            for i, past in ipairs(bolt.trail) do spot(self, past[1], past[2], bolt.z + 0.45, (52 - i * 4) * size, bolt.colour, 0.5 - i * 0.05) end
-            spot(self, bolt.x, bolt.y, bolt.z + 0.45, 60 * size, bolt.colour, 0.9)
-            spot(self, bolt.x, bolt.y, bolt.z + 0.45, 24 * size, {1, 1, 1}, 1)
+            if bolt.shown ~= "arrow" then
+                for i, past in ipairs(bolt.trail) do spot(self, past[1], past[2], bolt.z + 0.45, (64 - i * 5) * size, bolt.colour, 0.4 - i * 0.04) end
+                spot(self, bolt.x, bolt.y, bolt.z + 0.45, 150 * size, bolt.colour, 0.65)
+            end
+            if bolt.art[2] > 0 then
+                picture(self, bolt.art[2], bolt.x, bolt.y, bolt.z, bolt.height, bolt.way, bolt.flown / 1000 / GielinorSpellArt.art[bolt.art[2]][7] % 1)
+            end
         end
     end
-    local now = getTimestampMs()
     for _, flash in ipairs(flashes) do
         spot(self, flash.x, flash.y, flash.z + 0.4, 150, flash.colour, 0.7 * math.max(0, flash.ends - now) / FLASH)
     end
@@ -182,9 +273,12 @@ end)
 local swing = ISReloadWeaponAction.attackHook
 Hook.Attack.Remove(swing)
 Hook.Attack.Add(function(character, chargeDelta, weapon)
-    if instanceof(character, "IsoPlayer") and character:isLocalPlayer() and not character:getVehicle() and not character:isDoShove() and GielinorSpells.isStaff(weapon) then
-        local does = API.chosen(character)
-        if does then API.strike(character, does) end
+    if instanceof(character, "IsoPlayer") and character:isLocalPlayer() then
+        local does = GielinorSpells.isStaff(weapon) and not character:getVehicle() and not character:isDoShove() and API.chosen(character)
+        local cast = does and API.strike(character, does)
+        -- Between one spell and the next they wait, rather than hit out with the staff.
+        if does and cast == nil then return end
+        if not cast then character:clearVariable("GielinorCasting") end
     end
     swing(character, chargeDelta, weapon)
 end)

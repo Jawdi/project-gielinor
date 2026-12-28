@@ -414,6 +414,16 @@ public final class Main {
             }
             kept.add(new Built(b.item, type, b.role, b.kind, props, b.components));
         }
+        step("Swings");
+        Map<String, ItemDefinition> swung = new TreeMap<>();
+        for (Built b : kept) {
+            if ("base:weapon".equals(b.properties.get("ItemType"))) {
+                swung.put(b.type, b.item);
+            }
+        }
+        var source = new MonsterRig.Source(store);
+        SpellArt.write(store, source, itemModels.exporter(), media);
+        models.append(Swings.write(itemModels.moves(source), swung, itemModels, media));
         models.append("}\n");
         Files.writeString(media.resolve("scripts/gielinor_models.txt"), models, StandardCharsets.UTF_8);
         Files.writeString(media.resolve("clothing/clothing.xml"), zombieOutfits(media), StandardCharsets.UTF_8);

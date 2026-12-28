@@ -36,6 +36,8 @@ public final class Monster extends IsoAnimal {
         } catch (IllegalAccessException e) {
             throw new IllegalStateException(e);
         }
+        // The game has fire take the same share of anything's health, whatever it is: a dragon would burn away in six seconds.
+        setFireKillRate(getFireKillRate() * getData().getHealthLoss(1F));
         // What leads from one state to another is the same as for a ram. The game doesn't look for these in mods.
         getActionContext().setGroup(ActionGroup.getActionGroup(ACTIONS));
     }
@@ -105,7 +107,7 @@ public final class Monster extends IsoAnimal {
     }
 
     /** The most of a boss's health one blow takes, however lucky. */
-    private static final float OF_A_BOSS = 0.09F;
+    private static final float OF_A_BOSS = 0.07F;
 
     /** The game takes three quarters off what weapons do to animals, as it does for people. These take as much as a zombie does. */
     @Override

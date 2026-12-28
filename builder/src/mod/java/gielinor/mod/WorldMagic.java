@@ -69,7 +69,7 @@ public final class WorldMagic {
         }
         if (target instanceof IsoAnimal animal) {
             animal.hitConsequences(null, caster, false, (float) damage, false);
-            if (element.equals("fire") && Rand.Next(0F, 1F) < power / 2) {
+            if (element.equals("fire") && Rand.Next(0F, 1F) < power / 2 && !(animal instanceof Monster monster && monster.kind.boss())) {
                 animal.SetOnFire();
             }
             return;

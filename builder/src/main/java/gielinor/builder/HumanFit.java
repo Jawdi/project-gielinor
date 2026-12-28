@@ -54,6 +54,26 @@ final class HumanFit {
         }
     }
 
+    /** Where a bone is and how it's turned with the body standing: three rows of a turn and the place. */
+    double[] atRest(String bone) {
+        double[] world = Skeleton.invert(skeleton.offsets.get(bone));
+        double[] at = stand(new double[] {world[12], world[13], world[14]}, bone);
+        double[][] turn = limb(bone) == null ? null : turns.get(limb(bone));
+        double[] out = new double[12];
+        for (int c = 0; c < 3; c++) {
+            // The files hold a bone's own axes as rows.
+            double[] axis = {world[c * 4], world[c * 4 + 1], world[c * 4 + 2]};
+            double[] turned = turn == null ? axis : turn(axis, turn);
+            for (int r = 0; r < 3; r++) {
+                out[r * 4 + c] = turned[r];
+            }
+        }
+        for (int r = 0; r < 3; r++) {
+            out[r * 4 + 3] = at[r];
+        }
+        return out;
+    }
+
     /** A point of the bind pose moved with `bone` to where it stands. */
     private double[] stand(double[] p, String bone) {
         String limb = limb(bone);

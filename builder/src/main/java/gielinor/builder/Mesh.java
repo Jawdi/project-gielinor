@@ -332,6 +332,25 @@ final class Mesh {
         return out;
     }
 
+    /** Adds some of this mesh's faces, and the vertices they need, to another. */
+    void copy(List<Integer> some, Mesh into) {
+        var where = new java.util.HashMap<Integer, Integer>();
+        for (int f : some) {
+            int[] corners = faces.get(f).clone();
+            for (int k = 0; k < 3; k++) {
+                corners[k] = where.computeIfAbsent(corners[k], v -> {
+                    into.vertices.add(vertices.get(v).clone());
+                    into.groups.add(groups.get(v));
+                    return into.vertices.size() - 1;
+                });
+            }
+            into.faces.add(corners);
+            into.colours.add(colours.get(f));
+            into.sourceColours.add(sourceColours.get(f));
+            into.alphas.add(alphas.get(f));
+        }
+    }
+
     /** The faces in each separate piece: faces sharing a corner (or a corner's place) are in one piece. */
     List<List<Integer>> pieces() {
         int[] parent = places();

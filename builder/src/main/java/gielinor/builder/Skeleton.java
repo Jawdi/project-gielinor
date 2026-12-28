@@ -375,6 +375,20 @@ final class Skeleton {
         return bindPositions.get(bone);
     }
 
+    /** A frame's own transform, from the one it's in: three rows of a turn and the place. */
+    double[] frame(String name) {
+        Matcher m = Pattern.compile("Frame\\s+" + name + "\\s*\\{\\s*FrameTransformMatrix\\s*\\{([^}]*)\\}").matcher(header);
+        if (!m.find()) {
+            throw new IllegalArgumentException("no frame " + name);
+        }
+        Matcher n = Pattern.compile("-?\\d+(?:\\.\\d+)?(?:e-?\\d+)?").matcher(m.group(1));
+        double[] v = new double[16];
+        for (int i = 0; i < 16 && n.find(); i++) {
+            v[i] = Double.parseDouble(n.group());
+        }
+        return new double[] {v[0], v[4], v[8], v[12], v[1], v[5], v[9], v[13], v[2], v[6], v[10], v[14]};
+    }
+
     /** The inverse of a 4x4 matrix (Gauss-Jordan with partial pivoting). */
     static double[] invert(double[] m) {
         double[][] a = new double[4][8];

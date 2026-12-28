@@ -317,6 +317,10 @@ final class ItemModels {
         return true;
     }
 
+    ModelExporter exporter() {
+        return exporter;
+    }
+
     /** Whether Zomboid's meshes are wound with normals facing out. */
     boolean outward() {
         return outward;
@@ -974,14 +978,45 @@ final class ItemModels {
         if (template == null || template.vertices.isEmpty() || definition == null) {
             return null;
         }
-        Mesh mesh = exporter.mesh(definition, item);
+        Mesh mesh = exporter.rawMesh(definition, item);
         if (mesh.faces.isEmpty()) {
             return null;
         }
         mesh.windFromGame(outward);
-        ModelExporter.alignHeld(mesh, hand, template);
-        writeHeld(mesh, type, media);
-        return new ZomboidItems.Block("model " + type, files(type), model.children()).text(4);
+        var text = new StringBuilder();
+        var parts = PlayerMoves.Held.of(mesh, new double[] {hand[0] / ModelExporter.SCALE, -hand[1] / ModelExporter.SCALE, hand[2] / ModelExporter.SCALE});
+        held.put(type, parts);
+        for (var part : parts) {
+            String name = part.right() ? type : type + LEFT;
+            writeHeld(part.lying(), name, media);
+            text.append(new ZomboidItems.Block("model " + name, files(name), model.children()).text(4));
+        }
+        return text.toString();
+    }
+
+    /** Writes a weapon bent some way, coloured as its own model is, and returns its model block. */
+    String exportBent(String type, String name, Mesh mesh, Path media) throws IOException {
+        mesh.writeX(media.resolve("models_X/Gielinor/" + name + ".X"), name, type + ".png", new FaceAtlas(mesh));
+        Map<String, String> files = files(name);
+        files.put("texture", "Gielinor/" + type);
+        return new ZomboidItems.Block("model " + name, files, List.of()).text(4);
+    }
+
+    /** What the model of what goes in the left hand is called after, for weapons there are two of. */
+    static final String LEFT = "_Left";
+
+    /** The weapons written so far as the game has them, and how each was lined up, by their types. */
+    final Map<String, List<PlayerMoves.Held>> held = new java.util.TreeMap<>();
+
+    /** The game's animations of its players, on the body this fits everything to. */
+    PlayerMoves moves(MonsterRig.Source source) throws IOException {
+        List<Integer> models = new java.util.ArrayList<>();
+        for (int kit : Wardrobe.defaultKits(0)) {
+            for (int m : exporter.kitModels(kit)) {
+                models.add(m);
+            }
+        }
+        return new PlayerMoves(source, skeleton, fit, merged(models.stream().mapToInt(Integer::intValue).toArray(), null, null, null), playerCrown(0));
     }
 
     /** Tools the original only has in pieces, which are held as Zomboid's are. */

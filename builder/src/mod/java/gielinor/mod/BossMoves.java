@@ -36,8 +36,8 @@ final class BossMoves {
         Map.entry("general_graardor", tremor(4, "earth")), Map.entry("vet_ion", tremor(5, "earth")), Map.entry("callisto", tremor(4, "earth")),
         Map.entry("obor", tremor(3, "earth")), Map.entry("kree_arra", tremor(4, "air")));
 
-    /** How far apart several fall, in squares, and how much worse a plain blow is than one of these. */
-    private static final float SPREAD = 3.5F, MILDER = 0.6F;
+    /** How far apart several fall, in squares, and how much of the worst a plain blow does one of these always does. */
+    private static final float SPREAD = 3.5F, FELT = 0.7F;
     private static final float VENOM_POISON = 15;
     /** How much of itself Guthan gets back, how much wind Torag and Venenatis take out of people, and how hard Verac's flail is through armour. */
     private static final float HEALS = 0.08F, TIRES = 0.12F, THROUGH = 6;
@@ -107,7 +107,7 @@ final class BossMoves {
 
     private void hit(IsoPlayer player) {
         BodyPart part = anywhere(player);
-        part.AddDamage(monster.adef.baseDmg * MILDER);
+        monster.hurt(player, FELT, false);
         if (fall.tremor) {
             player.setForceSprint(false);
             player.setBumpType("left");

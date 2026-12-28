@@ -2,7 +2,9 @@ package gielinor.mod;
 
 import java.lang.reflect.Field;
 import zombie.CombatManager;
+import zombie.characters.BodyDamage.BodyPartType;
 import zombie.characters.IsoGameCharacter;
+import zombie.characters.IsoPlayer;
 import zombie.characters.action.ActionGroup;
 import zombie.characters.animals.AnimalDefinitions;
 import zombie.characters.animals.IsoAnimal;
@@ -53,6 +55,37 @@ public final class Monster extends IsoAnimal {
     public float calcDamage() {
         return Rand.Next(0F, adef.baseDmg) * mind().struck();
     }
+
+    /**
+     * The most a blow takes off somebody's health, of 100: a rat's 1.6, a lesser demon's 8, General Graardor's 34. The game
+     * has an animal hurt one part of the body, which costs next to nothing if it's a hand or a foot, so these take it off all over.
+     */
+    private static final double HURTS = 1.6, HURTS_LESS = 0.75;
+    /** The share of what gets past clothes that the best of armour turns aside, and how much less it does against a spell. */
+    private static final float TURNS = 0.6F, SPELLS = 0.5F;
+
+    /** Takes some health off somebody, and shows how much as the original does. Whether armour can turn it aside depends on what it is. */
+    void hurt(IsoPlayer player, float share, boolean turned) {
+        if (player.isGodMod()) {
+            return;
+        }
+        if (turned) {
+            float armour = 0;
+            for (var part : ARMOURED) {
+                armour += player.getBodyPartClothingDefense(part.index(), true, false) / 100 / ARMOURED.length;
+            }
+            if (Rand.Next(0F, 1F) < Math.min(1, armour) * TURNS * (kind.style() == WorldMonsters.Style.MAGIC ? SPELLS : 1)) {
+                player.setHaloNote("0", 90, 140, 255, SHOWN);
+                return;
+            }
+        }
+        float harm = (float) (HURTS * Math.pow(kind.hit(), HURTS_LESS)) * share;
+        player.getBodyDamage().ReduceGeneralHealth(harm);
+        player.setHaloNote(String.valueOf(Math.max(1, Math.round(harm))), 235, 45, 35, SHOWN);
+    }
+
+    private static final BodyPartType[] ARMOURED = {BodyPartType.Torso_Upper, BodyPartType.Torso_Lower, BodyPartType.Head, BodyPartType.UpperLeg_L, BodyPartType.UpperArm_L};
+    private static final float SHOWN = 120;
 
     /** The game takes three quarters off what weapons do to animals, as it does for people. These take as much as a zombie does. */
     @Override

@@ -56,8 +56,8 @@ public final class WorldMonsters {
         HARMLESS
     }
 
-    /** What sort of monster: its animal type, how it fights, whether it goes for people and is poisonous, and how many ticks between its attacks. */
-    record Kind(String type, Style style, boolean aggressive, boolean poison, int ticks, boolean boss) {
+    /** What sort of monster: its animal type, how it fights, whether it goes for people and is poisonous, how many ticks between its attacks and the most one takes off somebody in the original. */
+    record Kind(String type, Style style, boolean aggressive, boolean poison, int ticks, boolean boss, int hit) {
     }
 
     /** The animal types that are ours begin with this. */
@@ -100,7 +100,7 @@ public final class WorldMonsters {
             while (each.advance()) {
                 if (all.rawget(each.getKey()) instanceof KahluaTable kind) {
                     kinds.put((String) each.getKey(), new Kind(TYPE + each.getKey(), Style.valueOf(((String) kind.rawget("style")).toUpperCase(Locale.ROOT)),
-                        kind.rawget("aggressive") == Boolean.TRUE, kind.rawget("poison") == Boolean.TRUE, ((Double) kind.rawget("ticks")).intValue(), kind.rawget("boss") == Boolean.TRUE));
+                        kind.rawget("aggressive") == Boolean.TRUE, kind.rawget("poison") == Boolean.TRUE, ((Double) kind.rawget("ticks")).intValue(), kind.rawget("boss") == Boolean.TRUE, ((Double) kind.rawget("hit")).intValue()));
                 }
             }
         }

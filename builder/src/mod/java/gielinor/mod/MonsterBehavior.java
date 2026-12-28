@@ -83,6 +83,7 @@ final class MonsterBehavior extends BaseAnimalBehavior {
         if (target == null || target.isDead()) {
             return;
         }
+        monster.hurt(target, Rand.Next(0F, 1F) * (moves == null ? 1 : moves.harder()), true);
         if (moves != null) {
             moves.landed(target);
         }

@@ -1,5 +1,8 @@
 package gielinor.mod;
 
+import java.util.Map;
+import java.util.Set;
+import java.util.WeakHashMap;
 import zombie.GameTime;
 import zombie.Lua.LuaEventManager;
 import zombie.characters.BodyDamage.BodyPartType;
@@ -33,13 +36,17 @@ final class MonsterBehavior extends BaseAnimalBehavior {
     private static final float SHOT = 0.28F, SHOT_SPEED = 15;
     /** How much poison a poisonous blow leaves, of 100, and how much a burn hurts. */
     private static final float POISON = 12, BURN = 8;
+    /** How long at the least between one flinch and the next, in milliseconds, and what somebody can be doing when they flinch. */
+    private static final int FLINCHES = 5000;
+    private static final Set<String> AT_EASE = Set.of("idle", "movement", "run", "strafe", "aim");
+    private static final Map<IsoPlayer, Long> steady = new WeakHashMap<>();
     private final Monster monster;
     /** What it does besides, if it's a boss. */
     private final BossMoves moves;
     private final float homeX, homeY;
     private final int homeZ;
     private IsoPlayer target;
-    private boolean returning, struck, lost, breath;
+    private boolean returning, lost, breath;
     private float think, rest, repath, wander, homeward, still, rooted, over;
     private float goneX, goneY;
 
@@ -73,29 +80,46 @@ final class MonsterBehavior extends BaseAnimalBehavior {
         }
     }
 
-    /** Told of each blow as it lands. Returns how much harder than usual it is. */
-    float struck() {
-        struck = true;
+    /** How much harder than usual it hits. */
+    float harder() {
         return moves == null ? 1 : moves.harder();
     }
 
-    /** What some monsters' blows do besides: poison, and a dragon's fire. */
-    private void aftermath() {
-        struck = false;
-        if (target == null || target.isDead()) {
-            return;
+    /** Told by MonsterAttack as a claw or a club comes down. A shot lands by itself, once it's had time to get there. */
+    void connects() {
+        if (!shoots() && monster.atkTarget instanceof IsoPlayer player && worthwhile(player) && monster.DistToProper(player) <= monster.getAdef().attackDist + 0.5F && reaches(player)) {
+            strike(player);
         }
-        monster.hurt(target, Rand.Next(0F, 1F) * (moves == null ? 1 : moves.harder()), true);
+    }
+
+    /** What a blow does: the wound, what it takes off their health, and poison or a dragon's fire besides. */
+    private void strike(IsoPlayer player) {
+        player.getBodyDamage().DamageFromAnimal(monster);
+        monster.hurt(player, Rand.Next(0F, 1F) * harder(), true);
         if (moves != null) {
-            moves.landed(target);
+            moves.landed(player);
         }
         if (monster.kind.poison() && Rand.NextBool(4)) {
-            target.getStats().add(CharacterStat.POISON, POISON);
+            player.getStats().add(CharacterStat.POISON, POISON);
         }
         if (breath) {
-            var part = target.getBodyDamage().getBodyPart(BodyPartType.FromIndex(Rand.Next(BodyPartType.ToIndex(BodyPartType.MAX))));
+            var part = player.getBodyDamage().getBodyPart(BodyPartType.FromIndex(Rand.Next(BodyPartType.ToIndex(BodyPartType.MAX))));
             part.setBurned();
             part.AddDamage(BURN);
+        }
+        flinch(player);
+    }
+
+    /**
+     * The game has somebody flinch at every blow, and they can't strike back or get away until they're over it. With a boss and
+     * its bodyguards at them that's most of the time, and in the original it's none of it. Here it's now and then, and never
+     * in the middle of a swing.
+     */
+    private static void flinch(IsoPlayer player) {
+        long now = System.currentTimeMillis();
+        if (now >= steady.getOrDefault(player, 0L) && !player.hasHitReaction() && AT_EASE.contains(player.getActionStateName())) {
+            steady.put(player, now + FLINCHES);
+            player.setHitReaction("HitReaction");
         }
     }
 
@@ -111,16 +135,15 @@ final class MonsterBehavior extends BaseAnimalBehavior {
         }
         if (over > 0) {
             over -= seconds;
-            struck |= over <= 0;
+            if (over <= 0 && target != null && worthwhile(target) && sees(target)) {
+                strike(target);
+            }
         }
         think -= seconds;
         if (think > 0) {
             return;
         }
         think = THINK;
-        if (struck) {
-            aftermath();
-        }
         if (monster.getAttackedBy() instanceof IsoPlayer attacker) {
             monster.setAttackedBy(null);
             if (moves != null && moves.digsAway()) {
@@ -247,8 +270,7 @@ final class MonsterBehavior extends BaseAnimalBehavior {
             if (rest <= 0) {
                 rest = monster.kind.ticks() * TICK;
                 monster.atkTarget = target;
-                // The game lets no animal's blow land past furniture. A shot does, once it's had time to get there.
-                over = shoots() && !reaches(target) ? SHOT + distance / SHOT_SPEED : 0;
+                over = shoots() ? SHOT + distance / SHOT_SPEED : 0;
                 breath = monster.kind.style() == WorldMonsters.Style.DRAGONFIRE && Rand.NextBool(3);
                 String shot = switch (monster.kind.style()) {
                     case MAGIC -> "magic";

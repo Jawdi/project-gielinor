@@ -50,10 +50,17 @@ public final class Monster extends IsoAnimal {
         }
     }
 
+    /** Attacks its own way, not as the game's animals do. */
+    @Override
+    public void initializeStates() {
+        super.initializeStates();
+        registerAIState("attack", MonsterAttack.INSTANCE);
+    }
+
     /** A blow that lands does anything up to its worst, as in the original game, and may do more than bruise. */
     @Override
     public float calcDamage() {
-        return Rand.Next(0F, adef.baseDmg) * mind().struck();
+        return Rand.Next(0F, adef.baseDmg) * mind().harder();
     }
 
     /**

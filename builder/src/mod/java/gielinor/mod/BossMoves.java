@@ -88,8 +88,9 @@ final class BossMoves {
         LuaEventManager.triggerEvent(MARK, (double) x, (double) y, (double) monster.getZ(), (double) fall.reach, (double) fall.seconds, fall.look);
     }
 
-    /** Brings down what's due. */
+    /** Brings down what's due. Of several at once, nobody's hurt by more than one. */
     void update(float seconds) {
+        IsoPlayer hurt = null;
         for (int i = due.size() - 1; i >= 0; i--) {
             Due one = due.get(i);
             one.left -= seconds;
@@ -98,9 +99,10 @@ final class BossMoves {
             }
             due.remove(i);
             for (IsoPlayer player : IsoPlayer.players) {
-                if (player != null && !player.isDead() && !player.isGhostMode() && Math.abs(player.getZ() - monster.getZ()) < 0.7F
+                if (player != null && player != hurt && !player.isDead() && !player.isGhostMode() && Math.abs(player.getZ() - monster.getZ()) < 0.7F
                     && Math.hypot(player.getX() - one.x, player.getY() - one.y) <= fall.reach) {
                     hit(player);
+                    hurt = player;
                 }
             }
         }

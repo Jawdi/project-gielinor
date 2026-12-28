@@ -45,7 +45,8 @@ local function definition(name, look, kind)
         canThump = false, canBeAttached = false, canBeTransported = false, canBePet = false, canBeFeedByHand = false,
         canBePicked = false, canBeDomesticated = false, canBeAlerted = false, wild = false, eatGrass = false, sitRandomly = false,
         minBlood = 200, maxBlood = 400, corpseSize = look.tiles, group = "gielinormonster", idleTypeNbr = 0,
-        genes = {}, stages = {[name] = {ageToGrow = 100000}},
+        -- The game asks a body how much meat there was on it.
+        genes = {meatRatio = "meatRatio"}, stages = {[name] = {ageToGrow = 100000}},
         breeds = {[name] = {name = name, texture = look.model, textureMale = look.model, rottenTexture = look.model}},
     }
 end

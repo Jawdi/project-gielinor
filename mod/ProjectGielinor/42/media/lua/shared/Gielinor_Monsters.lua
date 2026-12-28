@@ -56,6 +56,7 @@ local applied = false
 local function apply()
     if applied or not GielinorMonsterLooks then return end
     applied = true
+    if gielinorActions then gielinorActions() end
     for key, look in pairs(GielinorMonsterLooks) do
         local name, kind = TYPE .. key, GielinorMonsterKinds[key]
         if kind then

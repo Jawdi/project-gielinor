@@ -21,7 +21,7 @@ import zombie.iso.IsoGridSquare;
  * does with them is {@link MonsterBehavior}'s. It isn't kept in saves: {@link WorldMonsters} puts it where it belongs.
  */
 public final class Monster extends IsoAnimal {
-    private static final String ACTIONS = "ram";
+    static final String ACTIONS = "ram";
     private static final Field BEHAVIOR = behavior();
     final WorldMonsters.Spawn spawn;
     final WorldMonsters.Kind kind;

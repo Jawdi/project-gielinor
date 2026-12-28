@@ -19,7 +19,11 @@ import net.runelite.cache.definitions.ObjectDefinition;
  * <li>opening|source|material|mode|window|reverseFacade|turn|height|sourcePlane|dx|dy|dz
  *     (mode plain: the material object's wall; self: the source's own masonry with
  *     its glass infilled; open: the source's own open frame)</li>
+ * <li>leaf|door|type|side|plane|hung|state|dx|dy|dz (half a door, see Openings)</li>
+ * <li>glazed|object|turn|height|dx|dy|dz (a window's wall without its glass)</li>
+ * <li>pane|object|side|height|clear|state|dx|dy|dz (half a window's glass)</li>
  * <li>eave|source|roof|roofType|turn|height|dx|dy|dz</li>
+ * <li>posed| before a scene recipe: the object as its animation has it (see ModelExporter)</li>
  * <li>hung|, capped| or hung|capped| before a scene, wall or opening recipe: the
  *     same piece fitted to native storeys (see Fit)</li>
  * <li>terrain|underlay|overlay|shape|rotation|qx|qy|upper</li>
@@ -58,9 +62,10 @@ final class ArtRecipes {
      * wall attachments displaced (types 5 to 8), diagonal objects turned
      * (type 11), then source offsets for turn, mirror and height.
      */
-    static SceneMesh sceneMesh(ModelExporter models, ObjectDefinition def, int type, int turn, boolean mirrorExtra, double height, int attachment)
+    static SceneMesh sceneMesh(ModelExporter models, ObjectDefinition def, int type, int turn, boolean mirrorExtra, double height, int attachment, boolean posed)
             throws IOException {
-        Mesh mesh = WorldArt.art(models, def, type == 11 ? 10 : type >= 4 && type <= 8 ? 4 : type);
+        int shape = type == 11 ? 10 : type >= 4 && type <= 8 ? 4 : type;
+        Mesh mesh = posed ? models.posedArt(def, shape) : WorldArt.art(models, def, shape);
         var pool = FountainWater.find(def, type, mesh);
         FountainWater.liftBelowFloor(mesh, pool);
         boolean mirror = def.isRotated() ^ mirrorExtra;
@@ -136,6 +141,12 @@ final class ArtRecipes {
 
     private static final String HUNG = "hung|";
     private static final String CAPPED = "capped|";
+    private static final String POSED = "posed|";
+
+    /** Marks the recipe of an object drawn as its animation has it. */
+    static String posed(String recipe) {
+        return POSED + recipe;
+    }
 
     /** Marks the recipe of a piece its object's fit changes; the object's other pieces are drawn as ever. */
     static String fitted(String recipe, Fit fit, int dz) {
@@ -146,7 +157,8 @@ final class ArtRecipes {
     /** A piece recipe without the marks of its fit. */
     private static String unfitted(String recipe) {
         if (recipe.startsWith(HUNG)) recipe = recipe.substring(HUNG.length());
-        return recipe.startsWith(CAPPED) ? recipe.substring(CAPPED.length()) : recipe;
+        if (recipe.startsWith(CAPPED)) recipe = recipe.substring(CAPPED.length());
+        return recipe.startsWith(POSED) ? recipe.substring(POSED.length()) : recipe;
     }
 
     /** The drawn pieces of one layer of a placed scene mesh (trees split at sourcePlane*192+72). */
@@ -243,6 +255,27 @@ final class ArtRecipes {
             + "|" + piece.dx() + "|" + piece.dy() + "|" + piece.dz();
     }
 
+    // ---- doors and windows that open ----
+
+    static String leaf(int door, int type, int side, int plane, int hung, Openings.State state, int dx, int dy) {
+        return "leaf|" + door + "|" + type + "|" + side + "|" + plane + "|" + hung + "|" + state + "|" + dx + "|" + dy + "|" + plane;
+    }
+
+    /** A window's wall without its glass, squashed, on its edge. */
+    static List<PrototypeWallArt.Piece> glazedWall(ModelExporter models, ObjectDefinition def, int turn, double height, Fit fit) throws Exception {
+        Mesh mesh = Openings.unglazed(WorldArt.art(models, def, 0));
+        squash(mesh);
+        return wallPieces(fitted(mesh, lowered(def, height), fit), def, turn, height, false, turn);
+    }
+
+    static String glazed(int object, int turn, double height, PrototypeWallArt.Piece piece) {
+        return "glazed|" + object + "|" + turn + "|" + height + "|" + piece.dx() + "|" + piece.dy() + "|" + piece.dz();
+    }
+
+    static String pane(int object, int side, double height, boolean clear, Openings.State state, int dx, int dy, int dz) {
+        return "pane|" + object + "|" + side + "|" + height + "|" + clear + "|" + state + "|" + dx + "|" + dy + "|" + dz;
+    }
+
     // ---- corner eaves ----
 
     /** A roof object's main colour: the face colour covering the most plan area (lowest colour on ties). */
@@ -303,6 +336,8 @@ final class ArtRecipes {
     record Piece(int dx, int dy, int dz, Drawn drawn) {
     }
 
+    private static final Set<String> OBJECTS = Set.of("scene", "wall", "opening", "eave", "leaf", "glazed", "pane");
+
     /**
      * The part of a piece recipe naming the drawn object (everything before
      * the piece offset dx|dy|dz): recipes that share it are pieces of one
@@ -310,7 +345,7 @@ final class ArtRecipes {
      */
     static String object(String recipe) {
         String kind = unfitted(recipe);
-        if (!kind.startsWith("scene|") && !kind.startsWith("wall|") && !kind.startsWith("opening|") && !kind.startsWith("eave|")) return null;
+        if (!OBJECTS.contains(kind.substring(0, Math.max(0, kind.indexOf('|'))))) return null;
         int end = recipe.length();
         for (int i = 0; i < 3; i++) end = recipe.lastIndexOf('|', end - 1);
         return recipe.substring(0, end);
@@ -335,6 +370,19 @@ final class ArtRecipes {
         return out;
     }
 
+    /** Pieces of a door or window, with nothing to see in either half's square on any storey where nothing's drawn. */
+    private static List<Piece> halves(List<PrototypeWallArt.Piece> drawn, int side) {
+        var out = wallPieces(drawn);
+        for (int half = 0; half < 2; half++) {
+            int[] at = Openings.square(side, half);
+            for (int dz = 0; dz < 8; dz++) {
+                int level = dz;
+                if (drawn.stream().noneMatch(p -> p.dx() == at[0] && p.dy() == at[1] && p.dz() == level)) out.add(new Piece(at[0], at[1], dz, new Drawn(carrierFrame(), null)));
+            }
+        }
+        return out;
+    }
+
     /** Every piece the object of a piece recipe draws (see object), from one render. */
     static List<Piece> pieces(String object, Context c) throws Exception {
         // Any storey: the converter only marked the recipe if the storey was within the object's own.
@@ -346,7 +394,7 @@ final class ArtRecipes {
                 var def = c.objects().getObject(Integer.parseInt(p[1]));
                 int type = Integer.parseInt(p[2]);
                 double height = Double.parseDouble(p[5]);
-                var placed = sceneMesh(c.models(), def, type, Integer.parseInt(p[3]), Boolean.parseBoolean(p[4]), height, Integer.parseInt(p[6]));
+                var placed = sceneMesh(c.models(), def, type, Integer.parseInt(p[3]), Boolean.parseBoolean(p[4]), height, Integer.parseInt(p[6]), object.contains(POSED));
                 placed = placed.fitted(fit(placed.mesh(), 0, plane, capped));
                 return scenePieces(scenePieces(placed, def, type, height, Layer.valueOf(p[8]), Integer.parseInt(p[7])));
             }
@@ -370,6 +418,21 @@ final class ArtRecipes {
                 for (var cached : framePieces(c.models(), source, material, mode, Boolean.parseBoolean(p[5]), turn, height, fit))
                     cut.add(cutPiece(cached, window, turn, sourcePlane));
                 return wallPieces(cut);
+            }
+            case "leaf" -> {
+                int side = Integer.parseInt(p[3]), own = Integer.parseInt(p[4]);
+                return halves(Openings.leaves(c.models(), c.objects().getObject(Integer.parseInt(p[1])), Integer.parseInt(p[2]), side, own, Integer.parseInt(p[5]),
+                    Openings.State.valueOf(p[6])), side);
+            }
+            case "glazed" -> {
+                var def = c.objects().getObject(Integer.parseInt(p[1]));
+                double height = Double.parseDouble(p[3]);
+                return wallPieces(glazedWall(c.models(), def, Integer.parseInt(p[2]), height, fit(WorldArt.art(c.models(), def, 0), def, height, plane, capped)));
+            }
+            case "pane" -> {
+                int side = Integer.parseInt(p[2]);
+                return halves(Openings.panes(c.models(), c.objects().getObject(Integer.parseInt(p[1])), side, Double.parseDouble(p[3]), Boolean.parseBoolean(p[4]),
+                    Openings.State.valueOf(p[5])), side);
             }
             case "eave" -> {
                 var source = c.objects().getObject(Integer.parseInt(p[1]));

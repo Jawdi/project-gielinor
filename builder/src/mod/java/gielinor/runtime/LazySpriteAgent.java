@@ -39,6 +39,11 @@ public final class LazySpriteAgent {
             call("strings", READ).accept(b.aload(0).aload(1).aload(2).iload(3));
             b.ifThen(Opcode.IFNE, yes -> yes.return_());
         }, NOTHING, false));
+        // The game takes the tile two on from a door for how it looks open. Ours are numbered as they came (see WorldOpenings).
+        HOOKS.put(world + "setOpenDoorProperties(Ljava/lang/String;Ljava/util/ArrayList;)V", new Hook(b -> {
+            call("inNoOrder", "(Ljava/lang/String;)Z").accept(b.aload(1));
+            b.ifThen(Opcode.IFNE, yes -> yes.return_());
+        }, NOTHING, false));
         HOOKS.put(world + "loadedTileDefinitions()V", new Hook(NOTHING, call("loaded", "()V"), false));
         HOOKS.put("zombie/GameWindow.setTexturePackLookup()V", new Hook(call("takeArt", "()V"), NOTHING, false));
         HOOKS.put("zombie/core/textures/Texture.getSharedTexture(Ljava/lang/String;I)Lzombie/core/textures/Texture;", new Hook(b -> {

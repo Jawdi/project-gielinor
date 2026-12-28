@@ -174,6 +174,11 @@ public final class LazySprites {
         return active && file.substring(Math.max(file.lastIndexOf('/'), file.lastIndexOf('\\')) + 1).startsWith(PREFIX) && !file.contains(SETS);
     }
 
+    /** From IsoWorld.setOpenDoorProperties: whether a sheet is one of ours, whose tiles have nothing to do with those beside them. */
+    public static boolean inNoOrder(String sheet) {
+        return sheet.startsWith(PREFIX) || sheet.startsWith(SETS);
+    }
+
     /** Finds the different sets in one of our files of tile definitions. */
     private static Distinct distinct(String file) throws IOException {
         byte[] bytes = Files.readAllBytes(Path.of(file));

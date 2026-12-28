@@ -18,6 +18,7 @@ import zombie.iso.IsoCell;
 import zombie.iso.IsoGridSquare;
 import zombie.iso.IsoObject;
 import zombie.iso.IsoWorld;
+import zombie.iso.SpriteDetails.IsoFlagType;
 import zombie.network.GameClient;
 import zombie.network.GameServer;
 
@@ -175,6 +176,124 @@ public final class WorldScripts {
         return over;
     }
 
+    /** A tile's picture, in pixels: how far its square's far corner is from the left and the top, and how far apart levels are. */
+    private static final int ACROSS = 64, DOWN = 192, LEVEL = 192;
+    /** Where a body is looked for in a picture, in pixels from between its feet, and how many of those have to be covered. */
+    private static final int[] SIDEWAYS = {-14, 0, 14}, UP = {8, 28, 48, 68, 88};
+    private static final int COVERED = 6;
+    /** How far round somebody indoors or underground is kept in sight, in squares. */
+    private static final int ROUND = 5;
+    /** What the game cuts away of itself, or are part of the ground. */
+    private static final IsoFlagType[] CUT_AWAY = {IsoFlagType.WallN, IsoFlagType.WallW, IsoFlagType.WallNW, IsoFlagType.WallSE, IsoFlagType.WindowN, IsoFlagType.WindowW,
+        IsoFlagType.DoorWallN, IsoFlagType.DoorWallW, IsoFlagType.doorN, IsoFlagType.doorW, IsoFlagType.solidfloor};
+
+    /**
+     * What's drawn over somebody that the game doesn't know to cut away: rock faces, walls that run at an angle, and great
+     * things like statues. Indoors and underground that's what hides the ground round them too.
+     */
+    @LuaMethod(name = "gielinorHiding", global = true)
+    public static ArrayList<IsoObject> hiding(IsoPlayer player) {
+        var found = new ArrayList<IsoObject>();
+        var things = new HashSet<Placement>();
+        var square = player.getCurrentSquare();
+        if (square == null) {
+            return found;
+        }
+        int z = square.z, round = z < 0 || !square.isOutside() ? ROUND : 0;
+        for (int i = -round; i <= round; i++) {
+            for (int j = -round; j <= round; j++) {
+                double x = player.getX() + i, y = player.getY() + j;
+                var there = IsoWorld.instance.currentCell.getGridSquare((int) Math.floor(x), (int) Math.floor(y), z);
+                if (Math.hypot(i, j) <= ROUND && there != null && (there == square || there.isFree(false) && there.TreatAsSolidFloor())) {
+                    over(x, y, z, square.x + square.y, found, things);
+                }
+            }
+        }
+        // The posts where angled faces meet are too thin to cover anybody, and would be left standing.
+        for (IsoObject face : new ArrayList<>(found)) {
+            for (int x = -1; x <= 1; x++) {
+                for (int y = -1; y <= 1; y++) {
+                    var by = face.getSquare() == null ? null : IsoWorld.instance.currentCell.getGridSquare(face.getSquare().x + x, face.getSquare().y + y, z);
+                    for (int i = 0; by != null && by.x + by.y > square.x + square.y && i < by.getObjects().size(); i++) {
+                        var post = by.getObjects().get(i);
+                        if (isPost(post) && !found.contains(post)) {
+                            found.add(post);
+                        }
+                    }
+                }
+            }
+        }
+        return found;
+    }
+
+    private static final String CORNER = "source corner", ANGLED = "source diagonal wall";
+    /** What's narrower than this, in pixels, is a post. */
+    private static final int THIN = 30;
+
+    private static boolean isPost(IsoObject piece) {
+        var its = properties(piece);
+        String role = its == null ? null : its.get("OriginalGeometryRole");
+        var picture = ANGLED.equals(role) ? piece.getSprite().getTextureForCurrentFrame(piece.getDir()) : null;
+        return CORNER.equals(role) || picture != null && picture.getWidth() < THIN;
+    }
+
+    /** Adds what's over somebody standing at a place, of what's nearer than the player: `front` is how near that is. */
+    private static void over(double x, double y, int z, int front, ArrayList<IsoObject> found, HashSet<Placement> things) {
+        int left = (int) Math.floor(x), right = (int) Math.floor(y);
+        for (int level = z; level <= z + (z < 0 ? 0 : 2); level++) {
+            for (int nearer = 1; nearer <= 8 + (level - z) * LEVEL / 32; nearer++) {
+                for (int aside = -2; aside <= 2; aside++) {
+                    if ((nearer + aside) % 2 != 0 || left + right + nearer <= front) {
+                        continue;
+                    }
+                    var square = IsoWorld.instance.currentCell.getGridSquare(left + (nearer + aside) / 2, right + (nearer - aside) / 2, level);
+                    for (int i = 0; square != null && i < square.getObjects().size(); i++) {
+                        var piece = square.getObjects().get(i);
+                        if (!found.contains(piece) && covers(piece, x - square.x, y - square.y, level - z)) {
+                            var thing = Placement.of(piece);
+                            if (thing == null ? level == z : thing.z == z && things.add(thing)) {
+                                if (thing == null) {
+                                    found.add(piece);
+                                } else {
+                                    found.addAll(pieces(piece));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /** Whether a piece's picture is over most of somebody standing so far from its square, in squares and levels. */
+    private static boolean covers(IsoObject piece, double x, double y, int above) {
+        var properties = properties(piece);
+        if (properties == null || piece.getSprite().getName() == null || !piece.getSprite().getName().startsWith("original_geometry_") || properties.get(CANOPY) != null) {
+            return false;
+        }
+        for (var flag : CUT_AWAY) {
+            if (properties.has(flag)) {
+                return false;
+            }
+        }
+        var picture = piece.getSprite().getTextureForCurrentFrame(piece.getDir());
+        var mask = picture == null ? null : picture.getMask();
+        if (mask == null) {
+            return false;
+        }
+        double across = (x - y) * 64 + ACROSS - picture.getOffsetX(), down = (x + y) * 32 + DOWN + above * LEVEL - picture.getOffsetY();
+        int covered = 0;
+        for (int side : SIDEWAYS) {
+            for (int up : UP) {
+                int u = (int) (across + side), v = (int) (down - up);
+                if (u >= 0 && v >= 0 && u < picture.getWidth() && v < picture.getHeight() && mask.get(u, v)) {
+                    covered++;
+                }
+            }
+        }
+        return covered >= COVERED;
+    }
+
     private static final String CANOPY = "OriginalTreeCanopy", STORAGE = "OriginalStorageAnchor";
 
     /** The piece of a storage object that holds its things, or null if this isn't a piece of one. */
@@ -230,7 +349,7 @@ public final class WorldScripts {
         watched.add(number(x, y, z));
     }
 
-    /** For every square that loads: links its storage, sets up its fixtures, and says whether Lua has anything to do there. */
+    /** For every square that loads: links its storage, sets up its doors, windows and fixtures, and says whether Lua has anything to do there. */
     @LuaMethod(name = "gielinorSquareLoaded", global = true)
     public static boolean squareLoaded(IsoGridSquare square) {
         if (!GameServer.server) {
@@ -238,6 +357,7 @@ public final class WorldScripts {
             add(found, square, (short) TilePropertyAliasMap.instance.getIDFromPropertyName(STORAGE));
             found.forEach(WorldScripts::link);
         }
+        WorldOpenings.loaded(square);
         if (!GameClient.client) {
             WorldFixtures.loaded(square);
         }

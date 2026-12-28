@@ -11,7 +11,7 @@ import zombie.characters.IsoZombie;
 import zombie.characters.animals.IsoAnimal;
 import zombie.core.random.Rand;
 import zombie.iso.IsoWorld;
-import zombie.pathfind.PolygonalMap2;
+import zombie.iso.LosUtil;
 
 /** What magic does to whoever it hits. The spells themselves are the mod's scripts' (Gielinor_Spells). */
 public final class WorldMagic {
@@ -36,12 +36,19 @@ public final class WorldMagic {
             var target = (IsoGameCharacter) object;
             double distance = Math.hypot(target.getX() - x, target.getY() - y);
             if (distance < score && !target.isDead() && caster.DistToProper(target) <= reach
-                && !PolygonalMap2.instance.lineClearCollide(caster.getX(), caster.getY(), target.getX(), target.getY(), level)) {
+                && clear(caster, target)) {
                 best = target;
                 score = distance;
             }
         }
         return best;
+    }
+
+    /** Whether a shot from one would get to another: over furniture and through railings, but not through walls, glass or closed doors. */
+    static boolean clear(IsoGameCharacter from, IsoGameCharacter to) {
+        var line = LosUtil.lineClear(from.getCell(), (int) Math.floor(from.getX()), (int) Math.floor(from.getY()), (int) Math.floor(from.getZ()),
+            (int) Math.floor(to.getX()), (int) Math.floor(to.getY()), (int) Math.floor(to.getZ()), false);
+        return line == LosUtil.TestResults.Clear || line == LosUtil.TestResults.ClearThroughOpenDoor;
     }
 
     /** Whether somebody is one of the dead who walk: zombies, and the original's undead among its monsters. */

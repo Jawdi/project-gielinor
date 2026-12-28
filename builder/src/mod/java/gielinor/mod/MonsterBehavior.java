@@ -29,6 +29,8 @@ final class MonsterBehavior extends BaseAnimalBehavior {
     private static final float ASTRAY = 6, PATIENCE = 25;
     /** How far a harmless one runs at the most, in squares. */
     private static final float FLIGHT = 12;
+    /** How long until a shot leaves it, in seconds, and how fast it goes, in squares a second (as Gielinor_Magic draws it). */
+    private static final float SHOT = 0.28F, SHOT_SPEED = 15;
     /** How much poison a poisonous blow leaves, of 100, and how much a burn hurts. */
     private static final float POISON = 12, BURN = 8;
     private final Monster monster;
@@ -38,7 +40,7 @@ final class MonsterBehavior extends BaseAnimalBehavior {
     private final int homeZ;
     private IsoPlayer target;
     private boolean returning, struck, lost, breath;
-    private float think, rest, repath, wander, homeward, still, rooted;
+    private float think, rest, repath, wander, homeward, still, rooted, over;
     private float goneX, goneY;
 
     MonsterBehavior(Monster monster) {
@@ -106,6 +108,10 @@ final class MonsterBehavior extends BaseAnimalBehavior {
         rooted = Math.max(0, rooted - seconds);
         if (moves != null) {
             moves.update(seconds);
+        }
+        if (over > 0) {
+            over -= seconds;
+            struck |= over <= 0;
         }
         think -= seconds;
         if (think > 0) {
@@ -218,12 +224,22 @@ final class MonsterBehavior extends BaseAnimalBehavior {
     }
 
     private boolean sees(IsoGameCharacter other) {
+        return WorldMagic.clear(monster, other);
+    }
+
+    /** Whether it could walk straight to somebody. */
+    private boolean reaches(IsoGameCharacter other) {
         return !PolygonalMap2.instance.lineClearCollide(monster.getX(), monster.getY(), other.getX(), other.getY(), (int) Math.floor(monster.getZ()));
+    }
+
+    /** Whether it fights from where it stands. */
+    private boolean shoots() {
+        return monster.kind.style() == WorldMonsters.Style.RANGED || monster.kind.style() == WorldMonsters.Style.MAGIC;
     }
 
     private void fight() {
         float distance = monster.DistToProper(target);
-        if (distance <= monster.getAdef().attackDist + 0.3F && sees(target)) {
+        if (distance <= monster.getAdef().attackDist + 0.3F && (shoots() ? sees(target) : reaches(target))) {
             if (monster.isAnimalMoving()) {
                 monster.stopAllMovementNow();
             }
@@ -231,6 +247,8 @@ final class MonsterBehavior extends BaseAnimalBehavior {
             if (rest <= 0) {
                 rest = monster.kind.ticks() * TICK;
                 monster.atkTarget = target;
+                // The game lets no animal's blow land past furniture. A shot does, once it's had time to get there.
+                over = shoots() && !reaches(target) ? SHOT + distance / SHOT_SPEED : 0;
                 breath = monster.kind.style() == WorldMonsters.Style.DRAGONFIRE && Rand.NextBool(3);
                 String shot = switch (monster.kind.style()) {
                     case MAGIC -> "magic";

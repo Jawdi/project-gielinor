@@ -2,6 +2,7 @@ package gielinor.mod;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -14,8 +15,12 @@ import zombie.GameTime;
 import zombie.Lua.LuaManager;
 import zombie.VirtualZombieManager;
 import zombie.ZomboidFileSystem;
+import zombie.characters.IsoGameCharacter;
 import zombie.characters.IsoPlayer;
 import zombie.characters.IsoZombie;
+import zombie.inventory.InventoryItem;
+import zombie.inventory.types.HandWeapon;
+import zombie.inventory.types.WeaponType;
 import zombie.iso.IsoCell;
 import zombie.iso.IsoDirections;
 import zombie.iso.SpriteDetails.IsoFlagType;
@@ -69,12 +74,46 @@ public final class WorldPeople {
         }
     }
 
+    private static final Field HAND;
+
+    static {
+        try {
+            HAND = IsoGameCharacter.class.getDeclaredField("primaryHandItem");
+            HAND.setAccessible(true);
+        } catch (NoSuchFieldException e) {
+            throw new IllegalStateException("This version of Zomboid keeps what's in a hand elsewhere", e);
+        }
+    }
+
     private static WorldTables.Places<Home> homes;
     private static final Map<Home, Living> living = new HashMap<>();
     private static IsoCell cell;
     private static long nextLook;
 
     private WorldPeople() {
+    }
+
+    /**
+     * Has somebody take hold of something, or let go of what they have with null. The game's own way tells every script that
+     * a player has equipped it, and those (fishing, for one) take whoever it is for a player.
+     */
+    @LuaMethod(name = "gielinorHold", global = true)
+    public static void hold(IsoZombie who, InventoryItem item) {
+        try {
+            var before = (InventoryItem) HAND.get(who);
+            if (before != null) {
+                before.setEquipParent(null);
+            }
+            HAND.set(who, item);
+        } catch (IllegalAccessException e) {
+            throw new IllegalStateException(e);
+        }
+        if (item != null) {
+            item.setEquipParent(who);
+        }
+        who.setUseHandWeapon(item instanceof HandWeapon weapon ? weapon : null);
+        who.resetEquippedHandsModels();
+        who.setVariable("Weapon", WeaponType.getWeaponType(who).getType());
     }
 
     private static KahluaTable kind(String person) {

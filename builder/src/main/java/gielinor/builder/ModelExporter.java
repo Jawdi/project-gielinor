@@ -88,7 +88,7 @@ final class ModelExporter {
      * shape.
      */
     Mesh objectMesh(net.runelite.cache.definitions.ObjectDefinition def, int shape) throws IOException {
-        return objectMesh(def, shape, SEE_THROUGH, false);
+        return objectMesh(def, shape, SEE_THROUGH, false, false);
     }
 
     /**
@@ -97,10 +97,23 @@ final class ModelExporter {
      * shadows) kept with how see-through they are.
      */
     Mesh objectArt(net.runelite.cache.definitions.ObjectDefinition def, int shape) throws IOException {
-        return objectMesh(def, shape, SEE_THROUGH, true);
+        return objectMesh(def, shape, SEE_THROUGH, true, false);
     }
 
-    private Mesh objectMesh(net.runelite.cache.definitions.ObjectDefinition def, int shape, int seeThrough, boolean scaled)
+    /** Birds that are part of the scenery (pigeons, a parrot), whose models have their wings out until they're animated. */
+    private static final java.util.Set<Integer> PERCHED = java.util.Set.of(4488, 4489, 47409);
+
+    /** Whether an object is to be drawn as its animation has it (see {@link #posedArt}). */
+    static boolean perched(net.runelite.cache.definitions.ObjectDefinition def) {
+        return PERCHED.contains(def.getId());
+    }
+
+    /** The same, standing as it does at the start of its animation. */
+    Mesh posedArt(net.runelite.cache.definitions.ObjectDefinition def, int shape) throws IOException {
+        return objectMesh(def, shape, SEE_THROUGH, true, true);
+    }
+
+    private Mesh objectMesh(net.runelite.cache.definitions.ObjectDefinition def, int shape, int seeThrough, boolean scaled, boolean posed)
             throws IOException {
         Mesh mesh = new Mesh();
         int[] ids = def.getObjectModels();
@@ -138,6 +151,13 @@ final class ModelExporter {
             }
             mesh.colours.addAll(part.colours);
             mesh.alphas.addAll(part.alphas);
+            if (posed) {
+                mesh.groups.addAll(part.groups);
+            }
+        }
+        if (posed) {
+            MonsterRig.pose(new MonsterRig.Source(store), mesh, def.getAnimationID());
+            mesh.groups.clear();
         }
         if (scaled) {
             double sx = def.getModelSizeX() / 128.0;

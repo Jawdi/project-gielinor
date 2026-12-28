@@ -146,7 +146,7 @@ local function makePerson(zombie, look)
         local item = instanceItem(look.hand)
         if item then
             item:setCondition(math.max(1, math.floor(item:getConditionMax() * ZombRandFloat(0.1, 0.5))), false)
-            zombie:setPrimaryHandItem(item)
+            gielinorHold(zombie, item)
         end
     end
     zombie:resetModelNextFrame()
@@ -197,7 +197,7 @@ local function onZombieDead(zombie)
         end
         local held = zombie:getPrimaryHandItem()
         if held then
-            zombie:setPrimaryHandItem(nil)
+            gielinorHold(zombie, nil)
             zombie:getInventory():AddItem(held)
         end
     end

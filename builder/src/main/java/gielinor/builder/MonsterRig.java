@@ -200,6 +200,14 @@ final class MonsterRig {
         return times(ry, times(rx, rz));
     }
 
+    /** Stands a model as it is at the start of one of the game's animations. */
+    static void pose(Source source, Mesh mesh, int sequence) throws IOException {
+        var pose = new MonsterRig(source, mesh, 1).pose(source.frame(source.sequence(sequence).frameIDs[0]));
+        for (int i = 0; i < mesh.vertices.size(); i++) {
+            mesh.vertices.set(i, apply(pose.get(mesh.groups.get(i)), mesh.vertices.get(i)));
+        }
+    }
+
     /** Every group's transform in one frame. */
     private Map<Integer, double[]> pose(FrameDefinition frame) {
         var pose = new HashMap<Integer, double[]>();

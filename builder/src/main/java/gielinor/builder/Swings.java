@@ -117,6 +117,8 @@ final class Swings {
         }
         list.append("}, carried = {");
         kinds.keySet().stream().filter(CARRIED::containsKey).forEach(kind -> list.append(kind).append(" = \"").append(CARRYING).append(kind.toLowerCase(Locale.ROOT)).append("\", "));
+        list.append("}, pairs = {");
+        weapons.keySet().stream().filter(type -> models.held.getOrDefault(type, List.of()).size() > 1).forEach(type -> list.append(type).append(" = true, "));
         list.append("}, bends = {\n");
         int count = 0;
         for (var entry : kinds.entrySet()) {

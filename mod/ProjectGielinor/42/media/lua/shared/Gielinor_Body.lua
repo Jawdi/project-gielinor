@@ -160,9 +160,12 @@ local function faceType(itemType, covered)
 end
 
 --- What a character holds: { right = whether its primary hand holds
---- something, left = its secondary }.
+--- something, left = its secondary }. A pair of claws is one thing to the game,
+--- and in both hands.
 function GielinorBody.held(character)
-    return {right = character:getPrimaryHandItem() ~= nil, left = character:getSecondaryHandItem() ~= nil}
+    local item = character:getPrimaryHandItem()
+    local pair = item and item:getModule() == "Gielinor" and GielinorSwings and GielinorSwings.pairs[item:getType()]
+    return {right = item ~= nil, left = pair or character:getSecondaryHandItem() ~= nil}
 end
 
 --- A body type's hands for what they hold (see GielinorBody.held; nil for

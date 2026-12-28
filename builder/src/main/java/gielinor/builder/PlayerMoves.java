@@ -29,6 +29,13 @@ final class PlayerMoves {
         "Bip01_R_Toe0", "Bip01_R_Foot", "Bip01_L_Toe0", "Bip01_L_Foot");
     /** Where Zomboid's animations keep what's held, from the hand that holds it. */
     private static final double[] GRIP = {0.068, -0.025, 0.028}, LEFT_GRIP = {0.079, 0.016, 0.024};
+    /** The body from the waist up, each bone and the one it's on. */
+    private static final String[][] BODY = {{"Bip01_Spine1", "Bip01_Spine"}, {"Bip01_Neck", "Bip01_Spine1"}, {"Bip01_Head", "Bip01_Neck"}, {"Bip01_BackPack", "Bip01_Spine1"},
+        {"Bip01_R_Clavicle", "Bip01_Spine1"}, {"Bip01_L_Clavicle", "Bip01_Spine1"}};
+    /** How far a shoulder gives, and how near a hand is to a handle it's on, in metres. */
+    private static final double GIVES = 0.012, ON_HANDLE = 0.1;
+    /** The most a chest turns from the hips, in radians. */
+    private static final double TWISTS = Math.toRadians(60);
     /** How big what's put away is. */
     private static final double GONE = 0.001;
     /** Fingers closed on something, as Zomboid's animations have them: turns (w, x, y, z) as its files write them. */
@@ -42,6 +49,8 @@ final class PlayerMoves {
     private final double scale;
     /** Each bone's place and turn as Zomboid's body stands at rest. */
     private final Map<String, double[]> rest = new LinkedHashMap<>();
+    /** Where the game's shoulders, elbows and wrists are at rest, by the bone from there on. */
+    private final Map<String, double[]> joints = new HashMap<>();
 
     PlayerMoves(MonsterRig.Source source, Skeleton skeleton, HumanFit fit, Mesh body, double crown) {
         this.source = source;
@@ -52,7 +61,28 @@ final class PlayerMoves {
         for (String bone : skeleton.offsets.keySet()) {
             rest.put(bone, fit.atRest(bone));
         }
+        for (String side : List.of("R", "L")) {
+            // Where the game's arms bend: its people's are straight blocks, in front of where Zomboid's bones are.
+            boolean right = side.equals("R");
+            double[] forearm = middle(right ? 19 : 22, 0.75, 1), wrist = middle(right ? 19 : 22, 0, 0.25), shoulder = middle(right ? 21 : 25, 0, 1);
+            joints.put("Bip01_" + side + "_UpperArm", new double[] {rest.get("Bip01_" + side + "_UpperArm")[3], shoulder[1], shoulder[2]});
+            joints.put("Bip01_" + side + "_Forearm", forearm);
+            joints.put("Bip01_" + side + "_Hand", wrist);
+        }
         rest.put("Bip01", MonsterRig.times(rest.get("Bip01_Pelvis"), MonsterRig.inverse(skeleton.frame("Bip01_Pelvis"))));
+    }
+
+    /** The middle of a part of the body at rest, between two shares of its height from the bottom. */
+    private double[] middle(int group, double from, double to) {
+        var points = new ArrayList<double[]>();
+        for (int i = 0; i < body.vertices.size(); i++) {
+            if (body.groups.get(i) == group) {
+                points.add(up(body.vertices.get(i)));
+            }
+        }
+        double low = points.stream().mapToDouble(p -> p[1]).min().orElseThrow(), high = points.stream().mapToDouble(p -> p[1]).max().orElseThrow();
+        points.removeIf(p -> p[1] < low + (high - low) * from - 1e-9 || p[1] > low + (high - low) * to + 1e-9);
+        return ModelExporter.centroid(points);
     }
 
     /** Something held in one hand: its model in the game's units, and how it's lined up for Zomboid. */
@@ -227,45 +257,97 @@ final class PlayerMoves {
             }
         }
 
-        /** Every bone's place and turn at a moment. */
+        /**
+         * Every bone's place and turn at a moment. The game slides parts of its people about to reach further, and an arm can
+         * leave its shoulder by a foot. Here each part turns as the game's does, but on the joint it hangs from, and an elbow
+         * bends however it must for the hand to be where the game has it, or as near as the arm is long.
+         */
         Map<String, double[]> bones(double time) {
-            var out = new LinkedHashMap<String, double[]>();
+            var game = new HashMap<String, double[]>();
             rest.forEach((bone, at) -> {
                 String led = FOLLOWS.getOrDefault(bone, bone);
                 if (LEADS.containsKey(led)) {
-                    out.put(bone, MonsterRig.times(turned(at(time, lead(led))), at));
-                } else if (bone.contains("Dress")) {
-                    // A skirt hangs between how the two legs go.
-                    double[] legs = between(at(time, lead("Bip01_R_Thigh")), at(time, lead("Bip01_L_Thigh")), 0.5);
-                    out.put(bone, MonsterRig.times(turned(legs), at));
+                    game.put(bone, MonsterRig.times(turned(at(time, lead(led))), at));
                 }
             });
-            for (var one : held) {
-                // Turned as the game has it, in the fist where Zomboid has it.
-                var prop = MonsterRig.times(turned(at(time, one.handle())), one.lie.back());
-                double[] grip = MonsterRig.apply(out.get(one.right ? "Bip01_R_Hand" : "Bip01_L_Hand"), one.right ? GRIP : LEFT_GRIP);
-                if (putAway) {
-                    // Turned as the hand is, and too small to see.
-                    prop = MonsterRig.times(out.get(one.right ? "Bip01_R_Hand" : "Bip01_L_Hand"), new double[] {GONE, 0, 0, 0, 0, GONE, 0, 0, 0, 0, GONE, 0});
-                }
-                for (int k = 0; k < 3; k++) {
-                    prop[k * 4 + 3] = grip[k];
-                }
-                out.put(one.right ? "Bip01_Prop1" : "Bip01_Prop2", prop);
-            }
+            // Hips turn with the chest in the game, and here they don't, so the chest can only turn so far from them.
+            double[] hips = MonsterRig.times(moved(STANCE, new double[3]), MonsterRig.inverse(moved(rest.get("Bip01_Pelvis"), new double[3])));
+            double[] chest = moved(turned(at(time, lead("Bip01_Spine1"))), new double[3]), from = MonsterRig.times(chest, MonsterRig.inverse(hips));
+            double round = Math.atan2(-from[8], from[0]), less = TWISTS * Math.tanh(round / TWISTS) - round;
+            double[] back = {Math.cos(less), 0, Math.sin(less), 0, 0, 1, 0, 0, -Math.sin(less), 0, Math.cos(less), 0};
+            game.replaceAll((bone, at) -> MonsterRig.times(back, at));
+            // And the turn is shared along the back, or it would all be in the waist.
+            game.put("Bip01_Spine", MonsterRig.times(MonsterRig.unstretched(between(hips, MonsterRig.times(back, chest), 0.5)), moved(rest.get("Bip01_Spine"), new double[3])));
+            var out = new LinkedHashMap<String, double[]>();
             // The legs are Zomboid's own, standing or walking, so the waist makes up for how they have the hips.
-            double[] spine = out.get("Bip01_Spine"), waist = MonsterRig.apply(STANCE, WAIST), by = new double[3];
-            for (int k = 0; k < 3; k++) {
-                by[k] = waist[k] - spine[k * 4 + 3];
-            }
-            out.forEach((bone, at) -> {
-                for (int k = 0; k < 3; k++) {
-                    at[k * 4 + 3] += by[k];
-                }
-            });
             out.put("Bip01_Pelvis", STANCE);
             out.put("Bip01", MonsterRig.times(STANCE, MonsterRig.inverse(skeleton.frame("Bip01_Pelvis"))));
+            out.put("Bip01_Spine", moved(game.get("Bip01_Spine"), MonsterRig.apply(STANCE, WAIST)));
+            for (String[] joint : BODY) {
+                double[] where = MonsterRig.apply(MonsterRig.inverse(rest.get(joint[1])), place(rest.get(joint[0])));
+                out.put(joint[0], moved(game.get(joint[0]), MonsterRig.apply(out.get(joint[1]), where)));
+            }
+            double[] shift = ModelExporter.sub(place(out.get("Bip01_Spine1")), place(game.get("Bip01_Spine1")));
+            double[] missing = arm("R", game, out, shift);
+            // What's held in both hands stays in both.
+            boolean both = held.size() == 1 && held.get(0).right && onHandle(held.get(0), time);
+            arm("L", game, out, both ? ModelExporter.add(shift, missing) : shift);
+            for (var one : held) {
+                // Turned as the game has it, in the fist where Zomboid has it.
+                double[] hand = out.get(one.right ? "Bip01_R_Hand" : "Bip01_L_Hand");
+                // Put away, it's turned as the hand is, and too small to see.
+                double[] prop = putAway ? MonsterRig.times(hand, new double[] {GONE, 0, 0, 0, 0, GONE, 0, 0, 0, 0, GONE, 0})
+                    : MonsterRig.times(back, MonsterRig.times(turned(at(time, one.handle())), one.lie.back()));
+                out.put(one.right ? "Bip01_Prop1" : "Bip01_Prop2", moved(prop, MonsterRig.apply(hand, one.right ? GRIP : LEFT_GRIP)));
+            }
             return out;
+        }
+
+        /** Hangs an arm on its shoulder with its hand where the game has it, moved by so much. Returns how far short of that it falls. */
+        private double[] arm(String side, Map<String, double[]> game, Map<String, double[]> out, double[] shift) {
+            String upper = "Bip01_" + side + "_UpperArm", fore = "Bip01_" + side + "_Forearm", hand = "Bip01_" + side + "_Hand", chest = "Bip01_Spine1";
+            double[] s0 = joints.get(upper), e0 = joints.get(fore), h0 = joints.get(hand);
+            double[] shoulder = MonsterRig.apply(out.get(chest), MonsterRig.apply(MonsterRig.inverse(rest.get(chest)), s0));
+            // A shoulder gives a little.
+            double[] give = ModelExporter.sub(ModelExporter.add(carried(game, upper, s0), shift), shoulder);
+            shoulder = ModelExporter.add(shoulder, ModelExporter.scale(give, Math.min(1, GIVES / Math.max(1e-9, length(give)))));
+            double first = length(ModelExporter.sub(e0, s0)), second = length(ModelExporter.sub(h0, e0)), reach = (first + second) * 0.995;
+            double[] wanted = ModelExporter.add(carried(game, hand, h0), shift), to = ModelExporter.sub(wanted, shoulder);
+            double far = Math.max(Math.abs(first - second) + 0.01, Math.min(reach, length(to)));
+            double[] along = ModelExporter.scale(to, 1 / Math.max(1e-9, length(to))), at = ModelExporter.add(shoulder, ModelExporter.scale(along, far));
+            // The elbow is out from the line between the two, on the side the game has it.
+            double down = (first * first - second * second + far * far) / (2 * far), off = Math.sqrt(Math.max(0, first * first - down * down));
+            double[] sideways = ModelExporter.sub(ModelExporter.add(carried(game, fore, e0), shift), shoulder);
+            sideways = ModelExporter.sub(sideways, ModelExporter.scale(along, ModelExporter.dot(sideways, along)));
+            if (length(sideways) < 1e-6) {
+                sideways = ModelExporter.cross(along, new double[] {1, 0, 0});
+            }
+            double[] elbow = ModelExporter.add(ModelExporter.add(shoulder, ModelExporter.scale(along, down)), ModelExporter.scale(sideways, off / length(sideways)));
+            out.put(upper, aimed(game.get(upper), rest.get(upper), s0, e0, shoulder, elbow));
+            out.put(fore, aimed(game.get(fore), rest.get(fore), e0, h0, elbow, at));
+            out.put(hand, aimed(game.get(hand), rest.get(hand), h0, null, at, null));
+            return ModelExporter.sub(at, wanted);
+        }
+
+        /** Where the game takes a point that goes with a bone. */
+        private double[] carried(Map<String, double[]> game, String bone, double[] point) {
+            return MonsterRig.apply(game.get(bone), MonsterRig.apply(MonsterRig.inverse(rest.get(bone)), point));
+        }
+
+        /** Whether the left hand is on the handle of what's in the right. */
+        private boolean onHandle(Held one, double time) {
+            double[] m = at(time, one.handle()), from = up(MonsterRig.apply(m, one.lie.origin()));
+            double[] ahead = ModelExporter.add(one.lie.origin(), ModelExporter.scale(one.lie.along(), 40));
+            double[] way = ModelExporter.sub(up(MonsterRig.apply(m, ahead)), from);
+            way = ModelExporter.scale(way, 1 / length(way));
+            var fist = new ArrayList<double[]>();
+            for (int i = 0; i < body.vertices.size(); i++) {
+                if (body.groups.get(i) == lead("Bip01_L_Hand")) {
+                    fist.add(up(MonsterRig.apply(at(time, body.groups.get(i)), body.vertices.get(i))));
+                }
+            }
+            double[] d = ModelExporter.sub(ModelExporter.centroid(fist), from);
+            return length(ModelExporter.sub(d, ModelExporter.scale(way, ModelExporter.dot(d, way)))) < ON_HANDLE;
         }
 
         /** Something held as it's bent at a moment, lying as its own model does. */
@@ -292,6 +374,33 @@ final class PlayerMoves {
             move.findContact();
         }
         return move;
+    }
+
+    /**
+     * A bone turned as the game has it, but for pointing from one joint to the next, which are at `start` and `end` at rest.
+     * With no next one, it's only put where its joint is to be.
+     */
+    private static double[] aimed(double[] game, double[] rest, double[] start, double[] end, double[] from, double[] to) {
+        double[] turn = MonsterRig.times(moved(game, new double[3]), MonsterRig.inverse(moved(rest, new double[3])));
+        if (end != null) {
+            double[] was = MonsterRig.apply(turn, ModelExporter.sub(end, start)), is = ModelExporter.sub(to, from);
+            double[][] by = HumanFit.rotation(ModelExporter.scale(was, 1 / length(was)), ModelExporter.scale(is, 1 / length(is)));
+            turn = MonsterRig.times(new double[] {by[0][0], by[0][1], by[0][2], 0, by[1][0], by[1][1], by[1][2], 0, by[2][0], by[2][1], by[2][2], 0}, turn);
+        }
+        return MonsterRig.times(moved(turn, ModelExporter.sub(from, MonsterRig.apply(turn, start))), rest);
+    }
+
+    private static double[] place(double[] m) {
+        return new double[] {m[3], m[7], m[11]};
+    }
+
+    /** The same turn, somewhere else. */
+    private static double[] moved(double[] m, double[] to) {
+        return new double[] {m[0], m[1], m[2], to[0], m[4], m[5], m[6], to[1], m[8], m[9], m[10], to[2]};
+    }
+
+    private static double length(double[] v) {
+        return Math.sqrt(ModelExporter.dot(v, v));
     }
 
     private int lead(String bone) {
